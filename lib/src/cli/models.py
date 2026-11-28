@@ -120,7 +120,6 @@ def model_command(action: str, model_name: str = None) -> bool:
     backend = normalize_backend(config.get_setting('transcription_backend', 'pywhispercpp'))
 
     explicit_model = model_name
-    model_name = model_name or 'base'
 
     if action == 'download' and orukeet_needs_onnx(explicit_model, backend):
         return False
@@ -197,7 +196,8 @@ def model_command(action: str, model_name: str = None) -> bool:
 
     if backend == 'faster-whisper':
         if action == 'download':
-            return download_faster_whisper_model(model_name)
+            return download_faster_whisper_model(
+                explicit_model or config.get_setting('faster_whisper_model') or 'base')
         elif action == 'list':
             list_faster_whisper_models()
             return True
@@ -239,7 +239,7 @@ def model_command(action: str, model_name: str = None) -> bool:
             return False
     elif backend in ('pywhispercpp', 'cpu', 'nvidia', 'amd', 'vulkan'):
         if action == 'download':
-            return download_model(model_name)
+            return download_model(explicit_model or config.get_setting('model') or 'base')
         elif action == 'list':
             list_models()
             return True

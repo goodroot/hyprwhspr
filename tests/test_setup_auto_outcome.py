@@ -138,5 +138,32 @@ class AutoAliasTests(unittest.TestCase):
                 self.assertEqual(self._main(argv), 1)
 
 
+class ModelDownloadDefaultTests(unittest.TestCase):
+    def _download(self, backend, settings, explicit=None):
+        config = _config(dict(settings, transcription_backend=backend))
+        with patch.object(models, 'ConfigManager', return_value=config), \
+             patch.object(models, 'download_model', return_value=True) as whisper, \
+             patch.object(models, 'download_faster_whisper_model', return_value=True) as fw:
+            self.assertTrue(models.model_command('download', explicit))
+        config.set_setting.assert_not_called()
+        config.save_config.assert_not_called()
+        called = whisper if whisper.called else fw
+        return called.call_args.args[0], whisper.called
+
+    def test_whisper_uses_the_configured_model(self):
+        self.assertEqual(self._download('pywhispercpp', {'model': 'small.en'}), ('small.en', True))
+        self.assertEqual(self._download('pywhispercpp', {}), ('base', True))
+
+    def test_faster_whisper_uses_its_own_setting(self):
+        settings = {'model': 'small', 'faster_whisper_model': 'large-v3-turbo'}
+        self.assertEqual(self._download('faster-whisper', settings), ('large-v3-turbo', False))
+        self.assertEqual(self._download('faster-whisper', {'model': 'small'}), ('base', False))
+
+    def test_explicit_name_wins_and_leaves_the_config_alone(self):
+        self.assertEqual(self._download('pywhispercpp', {'model': 'small'}, 'tiny'), ('tiny', True))
+        self.assertEqual(self._download('faster-whisper', {'faster_whisper_model': 'small'}, 'tiny'),
+                         ('tiny', False))
+
+
 if __name__ == '__main__':
     unittest.main()

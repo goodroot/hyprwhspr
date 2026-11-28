@@ -868,12 +868,13 @@ def validate_command():
                 "(or use REST API backend by setting 'transcription_backend': 'rest-api' in config.json)"))
             print("")
         
-        # Check base model (only for pywhispercpp backends)
-        model_file = PYWHISPERCPP_MODELS_DIR / 'ggml-base.bin'
+        model_name = ConfigManager(verbose=False).get_setting('model', 'base') or 'base'
+        model_file = PYWHISPERCPP_MODELS_DIR / f'ggml-{model_name}.bin'
         if model_file.exists():
-            log_success(f"✓ Base model exists: {model_file}")
+            log_success(f"✓ Model exists: {model_file}")
         else:
-            log_warning(f"⚠ Base model missing: {model_file}")
+            log_warning(f"⚠ Model missing: {model_file}")
+            print(f"  Download it with: hyprwhspr model download {model_name}")
 
     # Paste injection: ydotool is the fallback, not the only supported path.
     ydotool_ok, ydotool_version, ydotool_msg = _check_ydotool_version()
