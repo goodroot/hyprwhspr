@@ -108,8 +108,9 @@ echo "4. Fetching SHA256 from GitHub..."
 MAX_RETRIES=10
 RETRY_COUNT=0
 NEW_SHA256=""
-ARCHIVE=$(mktemp)
-trap 'rm -f "$ARCHIVE"' EXIT
+WORK_DIR=$(mktemp -d)
+ARCHIVE="$WORK_DIR/archive.tar.gz"
+trap 'rm -rf "$WORK_DIR"' EXIT
 
 while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
     if curl --fail --location --silent --show-error \
@@ -138,7 +139,10 @@ echo "   ✓ SHA256: $NEW_SHA256"
 
 # Step 5: Update PKGBUILD
 echo "5. Updating PKGBUILD..."
-cd "$AUR_REPO"
+mkdir "$WORK_DIR/recipe" "$WORK_DIR/sources"
+cp "$AUR_REPO/PKGBUILD" "$WORK_DIR/recipe/"
+cp "$AUR_REPO/"*.install "$WORK_DIR/recipe/"
+cd "$WORK_DIR/recipe"
 # These substitutions intentionally touch only release metadata. Dependency
 # policy and package() validation commands in the AUR recipe must be preserved.
 sed -i "s/^pkgver=.*/pkgver=$NEW_VERSION/" PKGBUILD
@@ -153,11 +157,19 @@ else
     sed -i "/^source=.*/a sha256sums=('$NEW_SHA256')" PKGBUILD
 fi
 
-echo "   ✓ PKGBUILD updated"
+# An empty SRCDEST forces makepkg to fetch the recipe's source independently.
+# Keep candidate metadata private until that fresh download passes validation.
+echo "   Verifying a fresh source download with makepkg..."
+if ! SRCDEST="$WORK_DIR/sources" makepkg --verifysource; then
+    echo "Error: Fresh source verification failed; AUR metadata was not changed." >&2
+    exit 1
+fi
+echo "   ✓ PKGBUILD verified"
 
 # Step 6: Update .SRCINFO
 echo "6. Updating .SRCINFO..."
 makepkg --printsrcinfo > .SRCINFO
+cp PKGBUILD .SRCINFO "$AUR_REPO/"
 echo "   ✓ .SRCINFO updated"
 
 echo ""

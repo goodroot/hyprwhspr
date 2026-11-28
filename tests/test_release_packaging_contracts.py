@@ -29,7 +29,7 @@ class ReleasePackagingContractTests(unittest.TestCase):
         self.assertIn('scripts/validate-package-payload.py', script)
         self.assertIn('bash -n scripts/install.sh scripts/install-deps.sh', script)
         self.assertIn('git status --porcelain', script)
-        self.assertNotIn('cp ', script, "version bump must not replace the AUR recipe")
+        self.assertIn('cp "$AUR_REPO/PKGBUILD" "$WORK_DIR/recipe/"', script)
         self.assertIn('s/^pkgver=.*/pkgver=$NEW_VERSION/', script)
         self.assertIn('s/^pkgrel=.*/pkgrel=1/', script)
         self.assertIn("s/sha256sums=('.*')/sha256sums=('$NEW_SHA256')/", script)

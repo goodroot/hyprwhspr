@@ -28,6 +28,7 @@ class BumpVersionTests(unittest.TestCase):
             path.touch()
         self.aur = self.root / 'aur-hyprwhspr'
         self.aur.mkdir()
+        (self.aur / 'hyprwhspr.install').touch()
         self.recipe = "pkgver=1.0.0\npkgrel=2\nsha256sums=('old')\n"
         (self.aur / 'PKGBUILD').write_text(self.recipe)
         self.archive = self.root / 'fixture.tar.gz'
@@ -58,6 +59,12 @@ if name == 'gh':
     sys.exit(int(os.environ.get('AUTH_EXIT', '0')))
 if name == 'python' and args[:1] == ['scripts/release-checks.py']:
     sys.exit(int(os.environ.get('PREFLIGHT_EXIT' if args[1] == 'preflight' else 'WAIT_EXIT', '0')))
+if name == 'makepkg' and args == ['--verifysource']:
+    sources = pathlib.Path(os.environ['SRCDEST'])
+    assert sources.is_dir() and not list(sources.iterdir())
+    assert pathlib.Path.cwd() != root / 'aur-hyprwhspr'
+    assert pathlib.Path('hyprwhspr.install').exists()
+    sys.exit(int(os.environ.get('VERIFY_EXIT', '0')))
 if name == 'curl':
     counter = root / 'attempts'
     attempt = int(counter.read_text()) + 1 if counter.exists() else 1
@@ -111,6 +118,22 @@ if name == 'curl':
                 self.assertEqual((self.aur / 'PKGBUILD').read_text(), self.recipe)
                 self.assertFalse((self.aur / '.SRCINFO').exists())
 
+    def test_success_preserves_recipe_body(self):
+        body = "depends=('python' 'custom-dependency')\npackage() { echo custom-package; }\n"
+        (self.aur / 'PKGBUILD').write_text(self.recipe + body)
+        result = self.run_bump()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.aur / 'PKGBUILD').read_text().endswith(body))
+
+    def test_fresh_verification_failure_preserves_aur_metadata(self):
+        (self.aur / '.SRCINFO').write_text('original metadata')
+        result = self.run_bump(VERIFY_EXIT='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.aur / 'PKGBUILD').read_text(), self.recipe)
+        self.assertEqual((self.aur / '.SRCINFO').read_text(), 'original metadata')
+        self.assertNotIn('Version bump complete!', result.stdout)
+        self.assertNotIn('makepkg --printsrcinfo', self.calls())
+
     def test_existing_tag_is_pushed_without_recreation(self):
         result = self.run_bump(EXISTING_TAG='1')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -162,5 +185,6 @@ if name == 'curl':
         self.assertLess(calls.index('git push '), calls.index('release-checks.py wait'))
         self.assertIn('--tag v1.1.0 --commit ' + 'a' * 40, calls)
         self.assertLess(calls.index('release-checks.py wait'), calls.index('curl '))
-        self.assertLess(calls.index('curl '), calls.index('makepkg --printsrcinfo'))
+        self.assertLess(calls.index('curl '), calls.index('makepkg --verifysource'))
+        self.assertLess(calls.index('makepkg --verifysource'), calls.index('makepkg --printsrcinfo'))
         self.assertIn('publish it manually', result.stdout)
