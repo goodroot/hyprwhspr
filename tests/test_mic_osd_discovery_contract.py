@@ -104,6 +104,10 @@ class FakeHost:
         stack.enter_context(mock.patch("subprocess.run", side_effect=self.run))
         stack.enter_context(mock.patch("subprocess.Popen", self.popen))
         stack.enter_context(mock.patch("time.sleep"))
+        # Its libraries exist on its disk, whatever this machine has installed.
+        isfile = os.path.isfile
+        stack.enter_context(mock.patch.object(
+            runtime.os.path, "isfile", side_effect=lambda p: p in self.libraries or isfile(p)))
         stack.enter_context(mock.patch("builtins.print"))
         for name in ("MIC_OSD_PID_FILE", "VISUALIZER_STATE_FILE",
                      "TRANSCRIPT_PREVIEW_FILE", "MIC_OSD_LEVEL_FEED_FILE"):
@@ -317,7 +321,6 @@ class AssessmentTests(unittest.TestCase):
             host.install(stack)
             before = dict(os.environ)
             assessment = runtime.assess_overlay()
-            stack.enter_context(mock.patch.object(runtime.os.path, "isfile", return_value=True))
             first = runtime.child_environment(assessment)
             second = runtime.child_environment(assessment)
             self.assertEqual(dict(os.environ), before)
