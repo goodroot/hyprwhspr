@@ -32,9 +32,9 @@ except ImportError:
     from backend_utils import BACKEND_IMPORT_MODULES, LOCAL_INSTALL_BACKENDS, normalize_backend
 
 try:
-    from ..backend_installer import VENV_DIR, PYWHISPERCPP_MODELS_DIR
+    from ..backend_installer import VENV_DIR, PYWHISPERCPP_MODELS_DIR, check_model_validity
 except ImportError:
-    from backend_installer import VENV_DIR, PYWHISPERCPP_MODELS_DIR
+    from backend_installer import VENV_DIR, PYWHISPERCPP_MODELS_DIR, check_model_validity
 
 try:
     from ..output_control import (
@@ -76,19 +76,11 @@ def _prepare_qwen_model(backend: str, explicit_model: str | None) -> bool:
         return False
     return True
 
-def _auto_download_model(model: str = 'base'):
-    """Auto-download Whisper model without prompts
-
-    Args:
-        model: Model name to download (default: 'base')
-    """
+def _auto_download_model(model: str = 'base') -> bool:
+    """Download a Whisper model without prompts; True once it is verified in place."""
     from backend_installer import download_pywhispercpp_model
 
-    log_info(f"Downloading {model} Whisper model...")
-    if download_pywhispercpp_model(model):
-        log_success("Model downloaded")
-    else:
-        log_warning(f"Model download failed - can download later with: hyprwhspr model download {model}")
+    return download_pywhispercpp_model(model)
 
 
 def _hypr_config_dir() -> Path:
@@ -324,17 +316,16 @@ def _verify_service_running() -> bool:
 
 
 def _verify_model_downloaded(model_name: str = 'base') -> bool:
-    """
-    Verify that model file exists and is readable.
-    
-    Args:
-        model_name: Model name (default: 'base')
-        
-    Returns:
-        True if model file exists, False otherwise
-    """
-    model_file = PYWHISPERCPP_MODELS_DIR / f'ggml-{model_name}.bin'
-    return model_file.exists() and model_file.is_file()
+    """True when the model passes the same integrity check the service runs."""
+    return check_model_validity(PYWHISPERCPP_MODELS_DIR / f'ggml-{model_name}.bin')
+
+
+def _shortcut_label(config, bound_here: bool) -> str:
+    if bound_here:
+        return 'Super+Alt+D'
+    if config.get_setting('external_bindings', False):
+        return 'your dictation shortcut'
+    return config.get_setting('primary_shortcut') or 'Super+Alt+D'
 
 
 def _shortcut_lacks_keyboard_access(config) -> bool:
@@ -518,12 +509,14 @@ def omarchy_command(args=None):
 
     # Configure compositor bindings if requested. Hyprland keeps its historical
     # behaviour (the flag alone enables them); elsewhere the binding must land.
+    bound_here = False
     if enable_hypr_bindings:
         from .bindings import detect_compositor, setup_compositor_binding
         compositor = None if os.environ.get('HYPRLAND_INSTANCE_SIGNATURE') else detect_compositor()
         if compositor is None or setup_compositor_binding(compositor):
             config.set_setting('external_bindings', True)
             config.set_setting('grab_keys', False)
+            bound_here = True
             log_info("Compositor bindings enabled")
 
     if not config.save_config():
@@ -536,19 +529,25 @@ def omarchy_command(args=None):
         log_error("Config verification failed - configuration may be incomplete")
         return False
 
+    # Each entry is (what is wrong, the command that fixes it).
+    remaining = []
+
     # 6. Download model (for local whisper backends only)
     # onnx-asr models download automatically on first use
+    model_ready = True
     if backend in ['cpu', 'nvidia', 'vulkan']:
         model_to_download = explicit_model or 'base'
-        _auto_download_model(model_to_download)
-        # 6.5. Verify model download
-        if not _verify_installation_step("Model download", lambda: _verify_model_downloaded(model_to_download)):
-            log_warning("Model download verification failed - model may not be available")
-            log_warning(f"You can download it later with: hyprwhspr model download {model_to_download}")
+        model_ready = (_auto_download_model(model_to_download) and _verify_installation_step(
+            "Model download", lambda: _verify_model_downloaded(model_to_download)))
+        if not model_ready:
+            remaining.append((f"Model {model_to_download} is not ready",
+                              f"hyprwhspr model download {model_to_download}"))
     elif backend == 'faster-whisper':
         from .models import download_faster_whisper_model
-        if not download_faster_whisper_model(fw_model):
-            log_warning(f"You can download it later with: hyprwhspr model download {fw_model}")
+        model_ready = download_faster_whisper_model(fw_model)
+        if not model_ready:
+            remaining.append((f"Model {fw_model} is not ready",
+                              f"hyprwhspr model download {fw_model}"))
     elif backend == 'onnx-asr':
         log_info("onnx-asr model downloaded during setup")
     elif backend == 'qwen3-asr':
@@ -574,15 +573,20 @@ def omarchy_command(args=None):
         else:
             log_info("Noctalia not detected - skipping")
 
-    # 8. Systemd service (unless skipped)
+    # 8. Systemd service (unless skipped). A service started without its model
+    # would only fail to load, so it waits for the repair.
     print("\n" + "="*60)
     print("Systemd Service")
     print("="*60)
 
+    start_service = not skip_systemd and model_ready
     if skip_systemd:
         log_info("Systemd service setup skipped (--no-systemd)")
+    elif not model_ready:
+        log_warning("Service not started: the model is not ready")
+        remaining.append(("Service not started", "hyprwhspr systemd install"))
     else:
-        systemd_command('install')
+        service_ok = systemd_command('install') is not False
 
         try:
             # Use MISE-free environment if MISE was detected
@@ -591,6 +595,7 @@ def omarchy_command(args=None):
             run_command(['systemctl', '--user', 'start', 'hyprwhspr.service'], check=True, env=env)
             log_success("Service enabled and started")
         except Exception as e:
+            service_ok = False
             log_warning(f"Could not start service: {e}")
 
         # 8.5. Verify service is running
@@ -598,40 +603,57 @@ def omarchy_command(args=None):
         print("Verifying Service Status")
         print("="*60)
         if not _verify_installation_step("Service running", _verify_service_running):
+            service_ok = False
             log_warning("Service verification failed - service may not be running")
-            log_warning("Check service status with: systemctl --user status hyprwhspr")
+        if not service_ok:
+            start_service = False
+            remaining.append(("Service is not running", "hyprwhspr systemd install"))
 
     # 9. Validate
     print("\n" + "="*60)
     print("Validation")
     print("="*60)
-    validate_command()
+    if validate_command() is False:
+        remaining.append(("Validation found problems", "hyprwhspr validate"))
 
-    # 10. Restart service for clean initialization (only if systemd was set up)
-    if not skip_systemd:
+    # 10. Restart service for clean initialization (only if it started)
+    if start_service:
         print("\n" + "="*60)
         print("Service Restart")
         print("="*60)
         log_info("Restarting service to ensure clean initialization...")
-
-        # Check if service is actually running before restarting
-        if _is_service_running_via_systemd():
-            systemd_restart()
-            log_success("Service restarted with clean state")
+        if systemd_restart() is False:
+            remaining.append(("Service restart failed", "systemctl --user restart hyprwhspr"))
         else:
-            log_warning("Service not running - skipping restart")
+            log_success("Service restarted with clean state")
 
     # 11. Completion
     print("\n" + "="*60)
+    if remaining:
+        print("Setup finished with steps remaining")
+        print("="*60)
+        print("\nInstalled work is kept. To finish, run:")
+        for problem, command in remaining:
+            print(f"  {problem}: {command}")
+        print("\nThen check with: hyprwhspr validate")
+        return False
+
+    shortcut = _shortcut_label(config, bound_here)
     print("Setup Complete!")
     print("="*60)
-    print("\nAutomated setup completed successfully!")
-    print("\nNext steps:")
-    print("  1. Press Super+Alt+D to start dictating")
-    if config.get_setting('recording_mode') == 'auto':
-        print("  2. Tap (<400ms) to toggle, hold (>=400ms) for push-to-talk")
+    if skip_systemd:
+        print("\nInstallation complete. The service was not set up (--no-systemd).")
+        print("\nNext steps:")
+        print("  1. Start the service: hyprwhspr systemd install")
+        print(f"  2. Then press {shortcut} to start dictating")
     else:
-        print(f"  2. Recording mode kept as '{config.get_setting('recording_mode')}'")
+        print("\nInstallation complete. The service is ready.")
+        print("\nNext steps:")
+        print(f"  1. Press {shortcut} to start dictating")
+    if config.get_setting('recording_mode') == 'auto':
+        print("  Tap (<400ms) to toggle, hold (>=400ms) for push-to-talk")
+    else:
+        print(f"  Recording mode kept as '{config.get_setting('recording_mode')}'")
     if _shortcut_lacks_keyboard_access(config):
         print("\nThe shortcut cannot read your keyboard yet. Run: hyprwhspr setup")
         print("Or bind 'hyprwhspr record toggle' in your compositor.")

@@ -30,18 +30,15 @@ AUTOSTART_MARKER = 'X-hyprwhspr-managed=true'
 
 def systemd_command(action: str):
     """Handle systemd subcommands"""
-    if action == 'install':
-        setup_systemd('install')
-    elif action == 'enable':
-        setup_systemd('enable')
-    elif action == 'disable':
-        setup_systemd('disable')
-    elif action == 'status':
+    if action in ('install', 'enable', 'disable'):
+        return setup_systemd(action)
+    if action == 'status':
         systemd_status()
-    elif action == 'restart':
-        systemd_restart()
-    else:
-        log_error(f"Unknown systemd action: {action}")
+        return True
+    if action == 'restart':
+        return systemd_restart()
+    log_error(f"Unknown systemd action: {action}")
+    return False
 
 
 def _migrate_remove_managed_ydotool_unit():
