@@ -167,21 +167,21 @@ class SecondReviewTests(ManagedFixture):
 
     def test_successful_model_download_survives_receipt_failure(self):
         models = self.root / 'models'
-        def download(url, path, **kwargs):
+        def download(url, path, *args):
             path.write_bytes(b'model')
-        with mock.patch.dict(os.environ, {'HYPRWHSPR_GENERATION': '{}'}), mock.patch.object(backend, 'PYWHISPERCPP_MODELS_DIR', models), mock.patch.object(backend, 'check_model_validity', return_value=False), mock.patch.dict(whisper_models.WHISPER_MODELS, {'base': (5, hashlib.sha256(b'model').hexdigest())}), mock.patch.object(backend.urllib.request, 'urlretrieve', side_effect=download), mock.patch.object(backend, 'set_state'), mock.patch.object(managed, 'record_file', side_effect=ValueError('corrupt receipt')), mock.patch.object(backend, 'log_warning') as warning:
+        with mock.patch.dict(os.environ, {'HYPRWHSPR_GENERATION': '{}'}), mock.patch.object(backend, 'PYWHISPERCPP_MODELS_DIR', models), mock.patch.object(backend, 'check_model_validity', return_value=False), mock.patch.dict(whisper_models.WHISPER_MODELS, {'base': (5, hashlib.sha256(b'model').hexdigest())}), mock.patch.object(backend, '_stream_model', side_effect=download), mock.patch.object(backend, 'set_state'), mock.patch.object(managed, 'record_file', side_effect=ValueError('corrupt receipt')), mock.patch.object(backend, 'log_warning') as warning:
             self.assertTrue(backend.download_pywhispercpp_model('base'))
         self.assertEqual((models / 'ggml-base.bin').read_bytes(), b'model')
         self.assertIn('ownership could not be recorded', warning.call_args.args[0])
 
     def check_model_download(self, download):
         models = self.root / 'models'
-        with mock.patch.dict(os.environ, {'HYPRWHSPR_GENERATION': '{}'}), mock.patch.object(backend, 'PYWHISPERCPP_MODELS_DIR', models), mock.patch.object(backend, 'check_model_validity', return_value=False), mock.patch.dict(whisper_models.WHISPER_MODELS, {'base': (5, hashlib.sha256(b'model').hexdigest())}), mock.patch.object(backend.urllib.request, 'urlretrieve', side_effect=download), mock.patch.object(backend, 'set_state'), mock.patch.object(managed, 'record_file'), mock.patch.object(backend, 'log_error'), mock.patch.object(backend, 'log_warning'):
+        with mock.patch.dict(os.environ, {'HYPRWHSPR_GENERATION': '{}'}), mock.patch.object(backend, 'PYWHISPERCPP_MODELS_DIR', models), mock.patch.object(backend, 'check_model_validity', return_value=False), mock.patch.dict(whisper_models.WHISPER_MODELS, {'base': (5, hashlib.sha256(b'model').hexdigest())}), mock.patch.object(backend, '_stream_model', side_effect=download), mock.patch.object(backend, 'set_state'), mock.patch.object(managed, 'record_file'), mock.patch.object(backend, 'log_error'), mock.patch.object(backend, 'log_warning'):
             return models, backend.download_pywhispercpp_model('base')
 
     def test_model_never_visible_at_final_path_mid_download(self):
         final_seen = []
-        def download(url, path, **kwargs):
+        def download(url, path, *args):
             path.write_bytes(b'half')
             final_seen.append((self.root / 'models' / 'ggml-base.bin').exists())
             path.write_bytes(b'model')
@@ -192,7 +192,7 @@ class SecondReviewTests(ManagedFixture):
         self.assertEqual((models / 'ggml-base.bin').read_bytes(), b'model')
 
     def test_failed_model_download_leaves_no_file(self):
-        def download(url, path, **kwargs):
+        def download(url, path, *args):
             path.write_bytes(b'half')
             raise OSError('connection reset')
         models, ok = self.check_model_download(download)
@@ -201,7 +201,7 @@ class SecondReviewTests(ManagedFixture):
 
     def test_overlapping_model_downloads_use_separate_staging_files(self):
         staging_paths, results = [], []
-        def download(url, path, **kwargs):
+        def download(url, path, *args):
             staging_paths.append(path)
             path.write_bytes(b'half')
             if len(staging_paths) == 1:
@@ -215,7 +215,7 @@ class SecondReviewTests(ManagedFixture):
         self.assertEqual((models / 'ggml-base.bin').read_bytes(), b'model')
 
     def test_cancelled_model_download_removes_staging_file(self):
-        def download(url, path, **kwargs):
+        def download(url, path, *args):
             path.write_bytes(b'half')
             raise KeyboardInterrupt
         with self.assertRaises(KeyboardInterrupt):
@@ -223,7 +223,7 @@ class SecondReviewTests(ManagedFixture):
         self.assertEqual(list((self.root / 'models').iterdir()), [])
 
     def test_failed_partial_cleanup_still_reports_failure(self):
-        def download(url, path, **kwargs):
+        def download(url, path, *args):
             path.mkdir()
             raise OSError('cannot write download')
         models, ok = self.check_model_download(download)

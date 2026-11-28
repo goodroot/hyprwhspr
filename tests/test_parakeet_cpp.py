@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib' / 'src'))
 import parakeet_cpp_runtime as runtime
 import parakeet_cpp_installer as installer
+import backend_installer
 from backends.parakeet_cpp_backend import ParakeetCppBackend
 from whisper_manager import WhisperManager
 from tests.text_injector_helpers import ConfigStub
@@ -314,13 +315,13 @@ class InstallerTests(unittest.TestCase):
                 return False
         _, fetch, _, _ = installer._model_primitives()
         path = self.root / 'model.gguf'
-        with mock.patch.object(installer.urllib.request, 'urlopen', return_value=Response(b'abcd')) as urlopen:
+        with mock.patch.object(backend_installer.urllib.request, 'urlopen', return_value=Response(b'abcd')) as urlopen:
             fetch('https://example.invalid/model', path, 4)
         self.assertEqual(urlopen.call_args.kwargs['timeout'], 60)
         self.assertEqual(path.read_bytes(), b'abcd')
-        with mock.patch.object(installer.urllib.request, 'urlopen', return_value=Response(b'abcde')):
-            with self.assertRaisesRegex(RuntimeError, 'safety limit'):
-                fetch('https://example.invalid/model', path, 4)
+        with mock.patch.object(backend_installer.urllib.request, 'urlopen', return_value=Response(b'abcde')):
+            with self.assertRaisesRegex(RuntimeError, 'more data'):
+                fetch('https://example.invalid/model', self.root / 'oversized.gguf', 4)
 
     def test_present_model_skips_download_and_rehash(self):
         fetch, matches = mock.Mock(), mock.Mock()

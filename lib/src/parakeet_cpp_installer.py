@@ -5,7 +5,6 @@ from pathlib import Path
 import shutil
 import tarfile
 import tempfile
-import urllib.request
 
 try:
     from . import parakeet_cpp_runtime as runtime
@@ -27,23 +26,14 @@ def _primitives():
 def _model_primitives():
     """Reuse Qwen's model path: recorded-digest fast check, progress, digest state."""
     try:
-        from .backend_installer import (_qwen3_model_present, _qwen3_progress,
+        from .backend_installer import (_qwen3_model_present, _stream_model,
                                         _file_matches, set_state)
     except ImportError:
-        from backend_installer import (_qwen3_model_present, _qwen3_progress,
+        from backend_installer import (_qwen3_model_present, _stream_model,
                                        _file_matches, set_state)
 
     def fetch(url, path, size):
-        # Stall timeout and byte cap as in _download_bounded_file; urlretrieve has neither.
-        report = _qwen3_progress('Parakeet.cpp model')
-        total = 0
-        with urllib.request.urlopen(url, timeout=60) as response, path.open('wb') as output:
-            while block := response.read(1024 * 1024):
-                total += len(block)
-                if total > size:
-                    raise RuntimeError(f'download exceeded the {size}-byte safety limit')
-                output.write(block)
-                report(total, 1, size)
+        _stream_model(url, path, size, 'Parakeet.cpp model')
 
     def remember(path, digest):
         set_state(f'model_hash_{path.name}', digest)

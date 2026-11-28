@@ -340,7 +340,7 @@ class ModelContractTests(unittest.TestCase):
         state = {}
         urls = []
 
-        def fake_retrieve(url, dest, reporthook=None):
+        def fake_retrieve(url, dest, *args):
             urls.append(url)
             payload = dec_bytes if url.endswith(dec_remote) else proj_bytes
             Path(dest).write_bytes(payload)
@@ -351,7 +351,7 @@ class ModelContractTests(unittest.TestCase):
                     mock.patch.object(qwen3_asr_runtime, "QWEN3_ASR_MODELS_DIR", models_dir), \
                     mock.patch.object(backend_installer, "QWEN3_ASR_MODELS", patched_models), \
                     mock.patch.object(backend_installer, "QWEN3_ASR_MODELS_DIR", models_dir), \
-                    mock.patch.object(backend_installer.urllib.request, "urlretrieve",
+                    mock.patch.object(backend_installer, "_stream_model",
                                       side_effect=fake_retrieve) as retrieve, \
                     mock.patch.object(backend_installer, "get_state",
                                       side_effect=lambda k, default=None: state.get(k, default)), \
@@ -384,8 +384,8 @@ class ModelContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             models_dir = Path(tmp) / "models"
             with mock.patch.object(backend_installer, "QWEN3_ASR_MODELS_DIR", models_dir), \
-                    mock.patch.object(backend_installer.urllib.request, "urlretrieve",
-                                      side_effect=lambda url, dest, reporthook=None: Path(dest).write_bytes(b"bad")), \
+                    mock.patch.object(backend_installer, "_stream_model",
+                                      side_effect=lambda url, dest, *args: Path(dest).write_bytes(b"bad")), \
                     mock.patch.object(backend_installer, "get_state", return_value=None):
                 self.assertFalse(backend_installer.download_qwen3_asr_model("oruk-fourier-2b"))
             self.assertEqual(list(models_dir.glob("*")), [])
