@@ -229,12 +229,22 @@ which ffplay paplay pw-play aplay
 # Check installed models (routes to active backend)
 hyprwhspr model status
 
-# Download a model
-hyprwhspr model download base
+# Download the configured model
+hyprwhspr model download
 
 # Verify model in config
 cat ~/.config/hyprwhspr/config.json | grep model
 ```
+
+### Model download stalled or failed
+
+A download that sends nothing for 60 seconds stops. A checksum mismatch means the file arrived damaged. Either way, your old model stays and no partial file is left behind. Run the same command again:
+
+```bash
+hyprwhspr model download
+```
+
+If `setup auto` reported steps remaining, run each listed command, then `hyprwhspr validate`.
 
 ### NumPy ABI or dependency verification failure
 

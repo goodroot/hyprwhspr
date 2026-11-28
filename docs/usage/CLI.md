@@ -71,3 +71,23 @@ applies configured cleanup, without pasting or running hooks.
 An idle service lends its model, reloading it if the [idle timer](../backends/MEMORY.md#unload-when-idle) unloaded it. A model unloaded by hand needs `hyprwhspr model reload` first. A busy service says no. No service: the command loads the backend itself.
 
 File transcription does not work with the realtime WebSocket backend.
+
+## Models
+
+```bash
+hyprwhspr model download          # the configured model
+hyprwhspr model download small    # another model; config unchanged
+hyprwhspr model status
+```
+
+Without a name, Whisper fetches `model` and faster-whisper fetches `faster_whisper_model`. A named download leaves your config alone.
+
+Every download is checked against its published checksum before it replaces anything. A download that stops sending data for 60 seconds fails. A slow one keeps going. A failed download leaves your old file in place; run the same command to start again.
+
+## Automated setup
+
+```bash
+hyprwhspr setup auto    # same as: hyprwhspr install auto
+```
+
+When a required step fails, setup ends with "Setup finished with steps remaining", lists the commands that finish the job, and exits nonzero. Work already done is kept. Without a ready model, the service is not started.

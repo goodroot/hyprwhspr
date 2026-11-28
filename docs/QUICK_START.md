@@ -77,6 +77,8 @@ hyprwhspr setup auto
 
 Authentication may still ask for your password.
 
+If a step fails, setup lists the commands that finish it.
+
 ## First use
 
 > Ensure your microphone of choice is available in audio settings!
