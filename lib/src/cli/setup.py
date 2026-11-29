@@ -74,7 +74,7 @@ except ImportError:
         run_command, run_sudo_command
     )
 
-from ._shared import (HYPRWHSPR_ROOT, SERVICE_NAME, USER_HOME,
+from ._shared import (HYPRWHSPR_ROOT, USER_HOME,
                       _check_mise_active, _check_python_compatibility,
                       _accessibility_bridge_enabled,
                       _is_gnome_or_mutter_session, _is_kde_plasma_session,
@@ -83,15 +83,13 @@ from .bindings import LABELS as COMPOSITOR_LABELS, detect_compositor, setup_comp
 from .config import setup_config
 from .install import _hypr_config_dir, _hyprland_uses_lua, _setup_hyprland_bindings
 from .keyboard import _run_keyboard_selection
-from .maintenance import (_cleanup_backend, _detect_current_backend,
-                          validate_command)
+from .maintenance import _cleanup_backend, _detect_current_backend
 from .mic_osd import (_check_mic_osd_availability, mic_osd_enable,
                       mic_osd_disable)
 from .models import (MULTILINGUAL_MODELS, ENGLISH_ONLY_MODELS,
-                     FASTER_WHISPER_MODELS, download_model,
-                     download_faster_whisper_model)
+                     FASTER_WHISPER_MODELS)
 from .noctalia import _noctalia_detected, setup_noctalia
-from .systemd import setup_systemd, systemd_restart, _is_running_manually
+from .setup_finish import Remaining, ensure_model, start_service, validate, report, shortcut_label
 from .waybar import setup_waybar
 
 
@@ -971,7 +969,7 @@ def setup_command(python_path: Optional[str] = None):
     # Load the existing config (if any) so each prompt below can default to the
     # current value — re-running setup then keeps settings on Enter.
     existing_cfg = _load_existing_setup_config()
-    remaining_steps = []
+    remaining = Remaining()
 
     # Step 1: Backend selection (now returns tuple: (backend, cleanup_venv))
     backend_result = _prompt_backend_selection(existing_cfg)
@@ -1044,7 +1042,7 @@ def setup_command(python_path: Optional[str] = None):
                 log_warning("Skipping backend installation. You can install it later.")
                 log_warning("Backend installation is required for local transcription to work.")
                 backend_install_skipped = True
-                remaining_steps.append('Install the selected backend with: hyprwhspr setup')
+                remaining.need('Install the selected backend with: hyprwhspr setup')
             else:
                 backend_install_skipped = False
 
@@ -1156,12 +1154,6 @@ def setup_command(python_path: Optional[str] = None):
             selected_model = _prompt_model_selection(current_model=existing_cfg.get('model'))
         elif backend_normalized == 'faster-whisper':
             faster_whisper_model = _prompt_faster_whisper_model_selection(current_model=existing_cfg.get('faster_whisper_model'))
-            if download_faster_whisper_model(faster_whisper_model):
-                log_success(f"Model {faster_whisper_model} downloaded successfully")
-            else:
-                log_warning(f"Model download failed. You can download it later with:")
-                log_warning(f"  hyprwhspr model download {faster_whisper_model}")
-                remaining_steps.append(f'Download the model: hyprwhspr model download {faster_whisper_model}')
     
     # Recommended settings: every preference below takes the answer Enter would
     # give. Steps that edit files outside hyprwhspr (bars, compositor shortcut,
@@ -1241,7 +1233,7 @@ def setup_command(python_path: Optional[str] = None):
 
         setup_mic_osd_choice = confirm("Show recording status as desktop notifications?", default=_bool_default(existing_cfg, 'mic_osd_enabled', True))
         if setup_mic_osd_choice and shutil.which('notify-send') is None:
-            remaining_steps.append(f'Install {notify_pkg} for recording notifications.')
+            remaining.suggest(f'Install {notify_pkg} for recording notifications.')
     else:
         say("\nShows a visual overlay during recording with animated bars")
         say("and a pulsing indicator. Requires GTK4, PyCairo, and gtk4-layer-shell.")
@@ -1268,7 +1260,7 @@ def setup_command(python_path: Optional[str] = None):
             print(f"\nRecording overlay dependencies not found. Install: {pkg_hint}")
             setup_mic_osd_choice = confirm("Enable mic-osd anyway (will work after installing deps)?", default=_bool_default(existing_cfg, 'mic_osd_enabled', False))
             if setup_mic_osd_choice:
-                remaining_steps.append(f'Install recording overlay dependencies: {pkg_hint}')
+                remaining.suggest(f'Install recording overlay dependencies: {pkg_hint}')
 
     # Step 3b-ii: Focused-window detection for paste-shortcut auto-selection.
     # Compositors we can query directly (Hyprland, niri) and XWayland windows need
@@ -1532,12 +1524,12 @@ def setup_command(python_path: Optional[str] = None):
         # Step 2: Bar integration
         if setup_waybar_choice:
             if setup_waybar('install') is False:
-                remaining_steps.append('Finish Waybar integration using the instructions above.')
+                remaining.suggest('Finish Waybar integration using the instructions above.')
         else:
             log_info("Skipping Waybar integration")
         if setup_noctalia_choice:
             if setup_noctalia('install') is False:
-                remaining_steps.append('Finish Noctalia integration using the instructions above.')
+                remaining.suggest('Finish Noctalia integration using the instructions above.')
         elif noctalia_installed:
             log_info("Skipping Noctalia integration")
         if setup_tray_choice is not None:
@@ -1594,11 +1586,11 @@ def setup_command(python_path: Optional[str] = None):
             if _setup_hyprland_bindings():
                 log_success("Hyprland bindings added to config file")
             elif _hyprland_uses_lua():
-                remaining_steps.append('Add the Hyprland shortcut shown above to your Lua config.')
+                remaining.suggest('Add the Hyprland shortcut shown above to your Lua config.')
             else:
                 log_warning("Could not add Hyprland bindings automatically")
                 log_warning("See README for manual setup instructions")
-                remaining_steps.append('Add your Hyprland shortcut; see the Hotkeys guide.')
+                remaining.suggest('Add your Hyprland shortcut; see the Hotkeys guide.')
         elif setup_compositor_choice:
             # Only a binding that is really in place may switch evdev off.
             if setup_compositor_binding(compositor):
@@ -1608,102 +1600,36 @@ def setup_command(python_path: Optional[str] = None):
                 config.save_config()
             else:
                 log_info("Keeping the keyboard shortcut until the binding is added")
-                remaining_steps.append(f'Add the {COMPOSITOR_LABELS[compositor]} shortcut using the instructions above.')
+                remaining.suggest(f'Add the {COMPOSITOR_LABELS[compositor]} shortcut using the instructions above.')
         else:
             log_info("Skipping compositor bindings setup")
         
-        # Download the selected model before starting or restarting the service.
-        if backend not in ['rest-api', 'remote'] and selected_model:
-            # If we got here and backend != 'remote', backend installation succeeded
-            # (or was skipped, but user selected a model, so they want to use it)
-            # Just download the model - we don't need to check if pywhispercpp is importable
-            # (it's in the venv, and the service will use venv Python)
-            print(f"\nDownloading model: {selected_model}")
-            if download_model(selected_model):
-                log_success(f"Model {selected_model} downloaded successfully")
-            else:
-                log_warning(f"Model download failed. You can download it later with:")
-                log_warning(f"  hyprwhspr model download {selected_model}")
-                remaining_steps.append(f'Download the model: hyprwhspr model download {selected_model}')
+        # The model must be in place before the service loads it.
+        model_ready = ensure_model(backend_normalized, faster_whisper_model or selected_model, remaining)
 
         # Step 3: Systemd
-        if setup_systemd_choice:
-            if setup_systemd('install') is False:
-                remaining_steps.append('Fix the background service errors above, then rerun: hyprwhspr setup')
-            
-            # Check if service was already running and restart to pick up config changes
-            try:
-                result = subprocess.run(
-                    ['systemctl', '--user', 'is-active', SERVICE_NAME],
-                    capture_output=True,
-                    text=True,
-                    timeout=2,
-                    check=False
-                )
-                if result.returncode == 0:
-                    # Service was already running, restart it
-                    log_info("Restarting hyprwhspr service to apply configuration changes...")
-                    if systemd_restart() is False:
-                        remaining_steps.append('Restart the background service: systemctl --user restart hyprwhspr')
-            except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError):
-                pass  # Service check failed, continue
-        else:
-            log_info("Skipping systemd setup")
-            # Warn if the service is running and won't pick up the new config automatically
-            try:
-                result = subprocess.run(
-                    ['systemctl', '--user', 'is-active', SERVICE_NAME],
-                    capture_output=True, text=True, timeout=2, check=False
-                )
-                if result.returncode == 0:
-                    log_warning("Systemd service is running but setup was skipped.")
-                    log_warning("Restart it for configuration changes to take effect:")
-                    log_warning("  systemctl --user restart hyprwhspr")
-                elif _is_running_manually():
-                    log_warning("hyprwhspr appears to be running manually (not via systemd).")
-                    log_warning("Restart it manually for configuration changes to take effect.")
-            except (subprocess.TimeoutExpired, FileNotFoundError, subprocess.SubprocessError):
-                pass
-        
+        start_service(setup_systemd_choice, model_ready, remaining)
+
         # Step 4: Permissions
         relogin_needed = False
         if setup_permissions_choice:
             # A compositor binding needs no keyboard access, so no group.
             relogin_needed = setup_permissions(
                 need_input_group=not ConfigManager().get_setting('external_bindings', False),
-                issues=remaining_steps)
+                issues=remaining.required)
         else:
             log_info("Skipping permissions setup")
         
         # Step 6: Validation
-        print("\n" + "="*60)
-        print("Validation")
-        print("="*60 + "\n")
-        if not validate_command():
-            remaining_steps.append('Resolve the failed checks above, then run: hyprwhspr validate')
-        
-        print("\n" + "="*60)
+        validate(remaining)
+
         if relogin_needed:
-            remaining_steps.append('Log out and back in so the keyboard shortcut can use your new group.')
-        if remaining_steps:
-            log_warning("Setup finished with steps remaining.")
-        else:
-            log_success("Setup finished.")
-        print("="*60)
-        print("\nNext steps:")
-        for step in dict.fromkeys(remaining_steps):
-            print(f"  {step}")
-        if not setup_systemd_choice:
-            print("  Start hyprwhspr in a terminal with: hyprwhspr")
-        if remaining_steps:
-            print("  After these steps, try dictation with your recording shortcut.")
-        elif ConfigManager().get_setting('external_bindings', False):
-            print("  Use your desktop dictation shortcut to try recording.")
-        else:
-            shortcut = ConfigManager().get_setting('primary_shortcut', 'SUPER+ALT+D')
-            print(f"  Press {shortcut} to try recording.")
-        print()
-        
+            remaining.suggest('Log out and back in so the keyboard shortcut can use your new group.')
+        config = ConfigManager()
+        if not report(remaining, service_requested=setup_systemd_choice,
+                      shortcut=shortcut_label(config)):
+            return False
+
     except KeyboardInterrupt:
         print("\n\nSetup interrupted by user.")
         log_info("Partial setup completed. You can resume by running 'hyprwhspr setup' again.")

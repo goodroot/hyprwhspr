@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib" / "src"))
 
 from tests.test_setup_command_scope import setup, systemd  # noqa: E402
+from cli import setup_finish  # noqa: E402
 
 PREFERENCE_PROMPTS = ('audio ducking', 'Mode', 'Reduction percentage', 'mic-osd', 'tray icon',
                       'keyboard allowlist', 'systemd user service', 'Set up permissions')
@@ -59,10 +60,10 @@ class ExpressSetupTests(unittest.TestCase):
             stack.enter_context(patch.object(setup, 'Prompt', types.SimpleNamespace(ask=choose)))
             stack.enter_context(patch.object(setup, 'Confirm', types.SimpleNamespace(ask=confirm)))
             stack.enter_context(patch.object(setup, 'save_selection', side_effect=None if complete else RuntimeError('stop')))
-            service = stack.enter_context(patch.object(setup, 'setup_systemd', return_value=service_ok))
+            service = stack.enter_context(patch.object(setup_finish, 'setup_systemd', return_value=service_ok))
             if events is not None:
                 service.side_effect = lambda *a, **kw: events.append('service') or service_ok
-            stack.enter_context(patch.object(setup, 'download_model',
+            stack.enter_context(patch.object(setup_finish, 'download_model',
                                 side_effect=lambda *a: (events.append('download') if events is not None else None) or download_ok))
             def permissions_result(*args, issues=None, **kwargs):
                 if permission_error and issues is not None:
@@ -75,18 +76,15 @@ class ExpressSetupTests(unittest.TestCase):
                 config.set_setting.side_effect = lambda key, value: existing.update({key: value})
                 stack.enter_context(patch.object(setup, 'ConfigManager', return_value=config))
                 for name, result in (('mic_osd_enable', None), ('mic_osd_disable', None),
-                                     ('validate_command', validation), ('setup_compositor_binding', binding_ok),
-                                     ('systemd_restart', service_ok)):
+                                     ('setup_compositor_binding', binding_ok)):
                     stack.enter_context(patch.object(setup, name, return_value=result))
-                if events is not None:
-                    stack.enter_context(patch.object(setup, 'systemd_restart',
-                                        side_effect=lambda: events.append('restart') or service_ok))
-                stack.enter_context(patch.object(setup.subprocess, 'run',
-                                    return_value=Mock(returncode=0 if events is not None else 1)))
-                stack.enter_context(patch.object(setup, '_is_running_manually', return_value=False))
+                stack.enter_context(patch.object(setup_finish, 'validate_command', return_value=validation))
+                stack.enter_context(patch.object(setup_finish, '_is_service_running_via_systemd',
+                                                 return_value=service_ok))
+                stack.enter_context(patch.object(setup_finish, '_is_running_manually', return_value=False))
             stack.enter_context(contextlib.redirect_stdout(output))
             if complete:
-                setup.setup_command(python_path='/tmp/mock-python')
+                self.outcome = setup.setup_command(python_path='/tmp/mock-python')
             else:
                 with self.assertRaises(SystemExit):
                     setup.setup_command(python_path='/tmp/mock-python')
@@ -95,10 +93,29 @@ class ExpressSetupTests(unittest.TestCase):
             permissions.assert_not_called()
         return asked, output.getvalue()
 
-    def test_whisper_download_finishes_before_service_install_and_restart(self):
+    def test_whisper_download_finishes_before_one_service_start(self):
         events = []
         self._run(True, complete=True, backend='cpu', events=events)
-        self.assertEqual(events, ['download', 'service', 'restart'])
+        self.assertEqual(events, ['download', 'service'])
+
+    def test_failed_whisper_download_holds_the_service_and_fails(self):
+        events = []
+        _, text = self._run(True, complete=True, backend='cpu', events=events, download_ok=False)
+        self.assertEqual(events, ['download'])
+        self.assertIs(self.outcome, False)
+        self.assertIn('hyprwhspr systemd install', text)
+
+    def test_advisory_steps_do_not_fail_setup(self):
+        for options in ({'relogin': True}, {'compositor': 'niri', 'binding_ok': False}):
+            with self.subTest(options=options):
+                self._run(True, complete=True, **options)
+                self.assertIsNot(self.outcome, False)
+
+    def test_required_steps_fail_setup(self):
+        for options in ({'validation': False}, {'service_ok': False}, {'permission_error': True}):
+            with self.subTest(options=options):
+                self._run(True, complete=True, **options)
+                self.assertIs(self.outcome, False)
 
     def test_failed_whisper_download_reports_required_repair(self):
         _, text = self._run(True, complete=True, backend='cpu', download_ok=False)
@@ -141,12 +158,12 @@ class ExpressSetupTests(unittest.TestCase):
 
     def test_external_shortcut_does_not_assume_default_chord(self):
         _, text = self._run(True, {'external_bindings': True}, complete=True)
-        self.assertIn('Use your desktop dictation shortcut', text)
+        self.assertIn('your desktop dictation shortcut', text)
         self.assertNotIn('Press SUPER+ALT+D', text)
 
     def test_incomplete_flows_report_actions_without_ready_message(self):
         for options, expected in (({'validation': False}, 'hyprwhspr validate'),
-                                  ({'service_ok': False}, 'background service errors'),
+                                  ({'service_ok': False}, 'Fix the service errors'),
                                   ({'permission_error': True}, 'permission errors'),
                                   ({'relogin': True}, 'Log out and back in'),
                                   ({'compositor': 'niri', 'binding_ok': False}, 'Add the niri shortcut')):
@@ -162,7 +179,7 @@ class ExpressSetupTests(unittest.TestCase):
 
     def test_declined_service_explains_manual_start(self):
         _, text = self._run(False, complete=True, service_choice=False)
-        self.assertIn('Start hyprwhspr in a terminal with: hyprwhspr', text)
+        self.assertIn('Or run it in a terminal: hyprwhspr', text)
 
     def test_restart_failure_is_not_reported_as_success(self):
         with patch.object(systemd, 'run_command', return_value=Mock(returncode=1)), \
