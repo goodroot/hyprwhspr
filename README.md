@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-    Local models · Optional cloud APIs · Your desktop, your workflow
+    Local models · Optional cloud APIs · 💝 HACK IT 💝
 </p>
 
  <p align="center">
@@ -31,7 +31,7 @@ https://github.com/user-attachments/assets/4c223e85-2916-494f-b7b1-766ce1bdc991
 - **Free up GPU memory** — Unload models on demand or when idle.
 - **Multilingual** — Model options for many languages, including Qwen3-ASR for Chinese, Japanese and Korean.
 - **Translation** — Translate speech to English with a compatible Whisper model.
-- **REST APIs and WebSockets** — Cloud providers or your own server; optional live preview and experimental live typing.
+- **REST and WebSockets** — Cloud providers or your own server; optional preview and experimental live typing.
 - **Themed visualizer** — Match Omarchy or Noctalia, with optional status-bar controls.
 - **Word overrides and prompts** — Tune vocabulary, replace words and remove fillers.
 - **Five recording modes** — Toggle, push-to-talk, auto, continuous and long-form with pause and save.
