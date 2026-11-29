@@ -304,7 +304,7 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
     print("\nLocal:")
     print("  [1] Parakeet     fast · CPU/GPU · 25 European languages")
     print("  [2] Whisper      99 languages · translation")
-    print("  [3] Cohere       most accurate · NVIDIA")
+    print("  [3] Cohere       high accuracy · GPU recommended")
     print("  [4] Qwen3-ASR    Chinese · Japanese · Korean · experimental")
     print("Cloud:")
     print("  [5] REST API     OpenAI · Groq · Cohere · ElevenLabs · AssemblyAI · custom")
