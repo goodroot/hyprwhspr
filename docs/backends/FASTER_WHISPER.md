@@ -4,7 +4,7 @@ Local Whisper via [faster-whisper](https://github.com/SYSTRAN/faster-whisper).
 
 Run `hyprwhspr setup` and select **Whisper**. On NVIDIA or CPU, setup uses faster-whisper.
 
-**Best for:** CPU users wanting faster inference than whisper.cpp, or NVIDIA GPU users where VRAM is constrained — INT8 quantization runs `large-v3-turbo` in ~3.1 GB vs ~6 GB for float16. AMD/Intel GPU users should use Parakeet or whisper.cpp instead (CTranslate2 does not support Vulkan or ROCm).
+**Use for:** Whisper on CPU or NVIDIA GPU. INT8 quantization reduces memory use compared with float16; actual usage depends on the model, audio length and batching. For AMD/Intel GPU acceleration, use [Parakeet.cpp](PARAKEET_CPP.md) or [whisper.cpp](WHISPER_CPP.md) with Vulkan.
 
 Built-in Silero VAD strips silence before inference — the most effective mitigation for Whisper's hallucination loops on longer recordings.
 
@@ -26,7 +26,7 @@ Built-in Silero VAD strips silence before inference — the most effective mitig
 | `base` | ~145 MB | Recommended for CPU |
 | `small` | ~484 MB | Better accuracy |
 | `medium` | ~1.5 GB | High accuracy |
-| `large-v3` | ~3.1 GB | Best accuracy (needs GPU) |
+| `large-v3` | ~3.1 GB | Full-size model; GPU recommended |
 | `large-v3-turbo` | ~1.6 GB | **Recommended for CUDA** |
 | `distil-large-v3` | ~1.5 GB | Distilled, CPU/GPU balance |
 

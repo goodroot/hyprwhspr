@@ -4,54 +4,23 @@ import BlogPost from "../layouts/BlogPost.astro";
 
 <BlogPost
     title="Voice Typing on Linux in 2026"
-    description="Speech-to-text, dictation, on Linux has been broken for years. Local models, Wayland maturity, and the right tooling have finally changed that."
+    description="A practical guide to local dictation on Linux: models, desktop integration and everyday use."
     tag="guide"
     date="2026-03-15"
-    readTime="4 min read"
+    readTime="2 min read"
 >
-    <h2>The old problem</h2>
+    <h2>Two pieces have to work together</h2>
 
     <p>
-        For most of Linux history, voice input was an afterthought. Dragon
-        NaturallySpeaking was Windows-only. The open source alternatives — CMU
-        Sphinx, Julius — demanded days of configuration for mediocre results.
-        And when the Linux desktop split between X11 and Wayland, even the hacks
-        that worked stopped working.
+        Dictation needs a model that understands your speech and desktop tools
+        that put the result where you want it. On Linux, those tools differ
+        between Wayland and X11, and between desktop environments.
     </p>
-
     <p>
-        The usual workarounds: <code>xdotool</code> for text injection (broken on
-        Wayland), ibus or fcitx voice plugins (abandoned), browser-based solutions
-        (cloud-dependent, can't type in your terminal). None of it was reliable. Most
-        of it required babysitting.
-    </p>
-
-    <h2>What changed</h2>
-
-    <p>
-        Two things converged: <strong>Whisper</strong> and <strong
-            >Wayland maturing</strong
-        >.
-    </p>
-
-    <p>
-        OpenAI's Whisper, released in 2022, brought genuinely accurate
-        open-source transcription to consumer hardware. Where previous models
-        required custom vocabulary training and weeks of tuning, Whisper worked
-        well out of the box — on a GPU you already owned. Crucially, it also
-        handled dozens of languages without separate models or retraining, a
-        stark contrast to the era of language-specific acoustic models. Since then:
-        Parakeet, onnx-asr, Cohere, Qwen3-ASR. Faster, sharper, stranger. For a detailed breakdown, see <a
-            href="/best-speech-to-text-models"
-            >best speech-to-text models for Linux</a
-        >.
-    </p>
-
-    <p>
-        On the Wayland side, <code>ydotool</code> solved the injection problem. Unlike
-        <code>xdotool</code>, it operates at the kernel level via <code
-            >uinput</code
-        > — compositor-agnostic, works in every application, no X11 dependency.
+        hyprwhspr connects local models such as Whisper, Parakeet and Cohere
+        Transcribe to desktop shortcuts, clipboard tools and recording feedback.
+        Start with a model that fits your hardware and language; see the
+        <a href="/best-speech-to-text-models">model guide</a> for options.
     </p>
 
     <h2>The modern stack</h2>
@@ -60,15 +29,14 @@ import BlogPost from "../layouts/BlogPost.astro";
 
     <ul>
         <li>
-            <strong>Model</strong>: Cohere, Parakeet, Whisper, onnx-asr or Qwen3-ASR — local
+            <strong>Model</strong>: Cohere, Parakeet, Whisper or Qwen3-ASR — local
         </li>
         <li>
-            <strong>Hotkey</strong>: evdev-based listener — works on Hyprland,
-            GNOME, KDE, Sway
+            <strong>Hotkey</strong>: a desktop shortcut or evdev listener
         </li>
         <li>
-            <strong>Injection</strong>: ydotool pastes transcribed text into any
-            active window on Wayland; xclip and xdotool provide the X11 path
+            <strong>Injection</strong>: clipboard and input tools insert text into the
+            focused app, with per-app paste rules when needed
         </li>
         <li>
             <strong>Service</strong>: systemd keeps it running in the
@@ -81,57 +49,28 @@ import BlogPost from "../layouts/BlogPost.astro";
         chat. No round-trip to a server. No copy-paste. No mode-switching.
     </p>
 
-    <h2>Latency that doesn't break flow</h2>
+    <h2>Keep the model ready</h2>
 
     <p>
-        The key design decision that makes dictation usable versus frustrating: <strong
-            >the model stays loaded in memory</strong
-        >. Most voice tools load the model on every invocation — a two to five
-        second pause before you can speak. With the model hot, transcription
-        starts immediately and completes in under a second on a mid-range GPU.
+        hyprwhspr keeps the local model loaded between recordings by default,
+        avoiding repeated model startup. Transcription time still depends on
+        hardware, model size and recording length. An idle timeout can free
+        memory when you are not dictating.
     </p>
+
+    <h2>Try your own vocabulary</h2>
 
     <p>
-        No GPU? <code>onnx-asr</code> is optimized for CPU and delivers surprisingly
-        competitive latency on modern processors. Most modern tooling auto-detects
-        hardware and picks the right backend.
+        Test a few recordings with the names and technical terms you use every
+        day. Published benchmarks are useful, but they cannot tell you how a
+        model will handle your microphone, accent or project names.
     </p>
-
-    <h2>Quality: jargon, acronyms, and why training data matters</h2>
-
     <p>
-        Accuracy on clean, general speech is a solved problem. Where models
-        still diverge is on the stuff that actually fills a technical workday:
-        acronyms, domain jargon, product names, command-line flags, and the
-        shorthand that lives inside every team and subculture.
+        Model prompts and word replacements can help with recurring mistakes.
+        See <a href="/docs/usage/text-processing/">text processing</a> for options.
     </p>
 
-    <p>
-        Whisper's broad training corpus gives it a strong baseline — it has
-        absorbed enough of the internet to recognize terms like <code
-            >systemd</code
-        >, <code>GNOME</code>, or <code>Wayland</code> without hand-holding. Newer
-        models like Parakeet TDT V3 and Cohere Transcribe push this further, trained
-        on richer and more recent data that includes technical documentation, developer
-        conversations, and domain-specific speech.
-    </p>
-
-    <p>
-        The difference shows up in practice. A model trained on narrow data will
-        hear "KVM" as a jumble, mangle "ydotool", or confidently transcribe
-        "WLR" as something unrecognizable. A well-trained model handles these
-        correctly.
-    </p>
-
-    <p>
-        The practical upshot: the more your workflow leans on technical
-        language, the more the choice of model matters. If you spend your day
-        dictating prose, most models are equivalent. If you're narrating shell
-        commands, API names, or internal tooling acronyms, the training data
-        quality of your chosen backend becomes the actual bottleneck.
-    </p>
-
-    <h2>Privacy, finally</h2>
+    <h2>Local or cloud</h2>
 
     <p>
         Local inference means no audio leaves your machine. No account required.
@@ -140,7 +79,7 @@ import BlogPost from "../layouts/BlogPost.astro";
     </p>
 
     <p>
-        Cloud backends are available for maximum accuracy — Google Gemini,
+        Cloud backends are available as an alternative — Google Gemini,
         OpenAI, Groq, Cohere, ElevenLabs, Deepgram — but they're opt-in. The default is private.
     </p>
 
@@ -148,15 +87,15 @@ import BlogPost from "../layouts/BlogPost.astro";
 
     <p>
         On Arch, a single AUR package covers the full install. On Debian,
-        Ubuntu, Fedora, and openSUSE, a dependency script handles the platform
-        differences. Either way, the interactive setup wizard walks you through
+        Ubuntu, Fedora, and openSUSE, the installer handles system dependencies and
+        application updates. Either way, the interactive setup wizard walks you through
         backend selection, model download, Waybar integration, and systemd
         configuration in one session.
     </p>
 
     <p>
         The first time you press the hotkey and your spoken words appear
-        instantly in your editor, it feels like a small unlock. By the end of
+        in your editor, it feels like a small unlock. By the end of
         the week it's hard to go back — especially if you're <a
             href="/dictation-future-programming">using it to talk to AI tools</a
         >.

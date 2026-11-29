@@ -12,7 +12,7 @@ import "../styles/global.css";
         <title>hyprwhspr — system speech-to-text for Linux</title>
         <meta
             name="description"
-            content="Fast, accurate, private, and hackable system-wide dictation for Linux on Wayland and X11. Local Whisper models, cloud APIs, instant transcription."
+            content="System-wide dictation for Linux on Wayland and X11. Local models, optional cloud APIs, and controls that fit your desktop."
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -36,8 +36,8 @@ import "../styles/global.css";
                     </h1>
                     <p class="subtitle">
                         System-wide speech&#8209;to&#8209;text.<br />
-                        Local models. Secure cloud providers. Fully featured, fully
-                        hackable.
+                        Local models. Optional cloud APIs.<br />
+                        Your desktop, your workflow.
                     </p>
 
                     <div class="cta-row">
@@ -86,7 +86,7 @@ import "../styles/global.css";
                                     class="marquee-icon"
                                     style="color: var(--purple)">◈</span
                                 >
-                                <h3>Cutting-edge local</h3>
+                                <h3>Local models</h3>
                             </div>
                             <p>
                                 Ships with support for <strong
@@ -94,8 +94,8 @@ import "../styles/global.css";
                                 >, <strong>Cohere Transcribe</strong>, and the
                                 full <strong>Whisper</strong> family. On CPU? <strong
                                     >onnx-asr</strong
-                                > delivers wild speeds without a GPU. Models stay
-                                hot in memory.
+                                > runs Parakeet on CPU. Keep models
+                                loaded between recordings to avoid repeated startup costs.
                             </p>
                         </div>
 
@@ -105,14 +105,14 @@ import "../styles/global.css";
                                     class="marquee-icon"
                                     style="color: var(--blue)">◎</span
                                 >
-                                <h3>GPU-intelligent</h3>
+                                <h3>CPU or GPU</h3>
                             </div>
                             <p>
                                 Auto-detects <strong>NVIDIA CUDA</strong>, <strong
                                     >AMD/Intel Vulkan</strong
                                 >, or falls back to CPU. Unload the model from
                                 VRAM on demand — free resources, then reload
-                                instantly without restarting the service.
+                                without restarting the service.
                             </p>
                         </div>
 
@@ -125,11 +125,9 @@ import "../styles/global.css";
                                 <h3>Private by default</h3>
                             </div>
                             <p>
-                                Local inference means <strong
-                                    >nothing leaves your machine</strong
-                                >. Cloud provider credentials — Gemini,
-                                OpenAI, ElevenLabs, and more — are stored
-                                securely and never touch config files.
+                                Local backends process <strong>audio on your hardware</strong>.
+                                Cloud transcription is optional and sends audio to
+                                the endpoint you configure.
                             </p>
                         </div>
                     </div>
@@ -137,9 +135,9 @@ import "../styles/global.css";
                     <div class="feature-full feature-full--privacy">
                         <span class="feature-full-icon" style="color: var(--cyan)">✦</span>
                         <div class="feature-full-text">
-                            <h3>Your voice stays on your machine.</h3>
+                            <h3>Your audio. Your choice.</h3>
                             <p>
-                                Local inference by default — no data ever leaves without your say-so.
+                                Use local models for offline transcription after setup, or connect a cloud provider.
                             </p>
                         </div>
                         <a class="feature-full-link" href="/privacy">Privacy policy ↗</a>
@@ -178,11 +176,11 @@ import "../styles/global.css";
                                 class="feature-icon"
                                 style="color: var(--blue)">⌨</span
                             >
-                            <h3>Paste anywhere</h3>
+                            <h3>Paste into your apps</h3>
                             <p>
-                                Injects text into any active buffer via wtype
-                                or ydotool. Per-app paste rules and optional
-                                auto-submit.
+                                Pastes into the focused app using your desktop’s
+                                clipboard and input tools. Per-app rules and
+                                optional auto-submit keep you in control.
                             </p>
                         </div>
 
@@ -194,8 +192,8 @@ import "../styles/global.css";
                             <h3>Themed visualizer</h3>
                             <p>
                                 Recording status that matches your Noctalia or
-                                Omarchy theme. An overlay on layer-shell desktops;
-                                notifications on GNOME and X11. Separate, configurable
+                                Omarchy theme. An overlay on supported Wayland and X11 desktops;
+                                notifications on GNOME Wayland. Separate, configurable
                                 alerts explain loading, recovery, and errors.
                             </p>
                         </div>
@@ -219,8 +217,8 @@ import "../styles/global.css";
                             >
                             <h3>Multilingual</h3>
                             <p>
-                                Strong performance across many languages.
-                                Optional translate-to-English mode.
+                                Choose a model for your language.
+                                Whisper also supports translation to English.
                             </p>
                         </div>
 
@@ -306,11 +304,10 @@ import "../styles/global.css";
                         <span class="feature-full-icon">⟁</span>
                         <div class="feature-full-text">
                             <h3>
-                                Free and open source, forever. For the people!
+                                Free and open source.
                             </h3>
                             <p>
-                                MIT licensed. No subscriptions, no telemetry, no
-                                monetization — ever.
+                                MIT licensed. Read the code, change it, make it yours.
                             </p>
                         </div>
                         <a
@@ -466,50 +463,34 @@ import "../styles/global.css";
                     </h2>
                     <div class="faq-list">
                         <details class="faq-item">
-                            <summary>Why hyprwhspr over other Linux speech tools?</summary>
+                            <summary>Why hyprwhspr?</summary>
                             <p>
-                                Pair it with a capable GPU and this is the absolute top end of
-                                Linux dictation — and it's excellent without one, too.
+                                Local models, optional cloud APIs, and controls built for
+                                Wayland and X11. Choose a backend for your hardware and
+                                language, then shape recording, paste rules and feedback
+                                around your desktop.
                             </p>
                             <p>
-                                hyprwhspr is built for accuracy and speed: it runs the top local
-                                models — Parakeet TDT V3, Cohere Transcribe, Whisper,
-                                faster-whisper, onnx-asr, Qwen3-ASR — held hot, so
-                                transcription is instant rather than gated behind a multi-second
-                                load. GPU acceleration (NVIDIA CUDA, AMD/Intel Vulkan) is
-                                auto-detected; on CPU, onnx-asr is genuinely fast and accurate —
-                                a first-class path, not a fallback.
-                            </p>
-                            <p>
-                                It supports more local backends than any comparable tool, plus a
-                                full range of cloud APIs, and it's well featured: five recording
-                                modes, per-app paste rules, Waybar integration, live model unload
-                                for VRAM, and evdev hotkeys across Wayland and X11 — Hyprland,
-                                GNOME, KDE, Sway. Actively maintained.
+                                Models stay loaded between recordings by default. Free their
+                                memory when you need it, or set an idle timeout.
                             </p>
                         </details>
 
                         <details class="faq-item">
-                            <summary>Why Python and not Rust?</summary>
+                            <summary>Why Python?</summary>
                             <p>
-                                The ecosystem is Python. It's the right tool for the job. Every transcription model that
-                                matters — Whisper, Parakeet, Cohere Transcribe — runs on PyTorch
-                                or ONNX Runtime, both of which are C++ and CUDA at the compute
-                                layer with Python as the interface. The actual inference isn't
-                                happening in hyprwhspr's code — it's happening in those runtimes.
-                                Rewriting the orchestration in Rust would add significant
-                                complexity without touching the performance-critical path.
+                                Python connects the desktop controls to the transcription
+                                runtimes. Most inference work runs in native libraries such as
+                                ONNX Runtime, PyTorch, CTranslate2 and whisper.cpp.
                             </p>
                         </details>
 
                         <details class="faq-item">
                             <summary>Does it cost anything?</summary>
                             <p>
-                                No. The default setup runs a local model — no API key, no
-                                account, no ongoing cost. Cloud backends are available for users
-                                who want maximum accuracy without local hardware requirements,
-                                but they're explicitly opt-in and require you to supply your own
-                                API key.
+                                hyprwhspr is free and open source. Local transcription has no
+                                API fees. Cloud providers may charge for usage; you bring your
+                                own account and API key.
                             </p>
                         </details>
 
@@ -523,25 +504,22 @@ import "../styles/global.css";
                         </details>
 
                         <details class="faq-item">
-                            <summary>Why no precompiled binary?</summary>
+                            <summary>How is it installed?</summary>
                             <p>
-                                By design. The AUR builds from source — that's the philosophy,
-                                and it's the right one. A precompiled binary is a black box: no
-                                audit trail, no way to verify what you're actually running. For
-                                a tool that sits on your microphone and injects text into every
-                                application on your system, that's not a tradeoff worth making.
-                                Read the code, build it yourself, know what's on your machine —
-                                and if you want to change something, it's right there to hack on.
+                                Use the AUR on Arch, the installer for supported distributions,
+                                or the Nix package. The app is Python; backend dependencies may
+                                include prebuilt wheels and native libraries. See the
+                                <a href="/docs/quick-start/">installation guide</a>.
                             </p>
                         </details>
 
                         <details class="faq-item">
                             <summary>Is my audio private?</summary>
                             <p>
-                                With the default local backend, audio never leaves your machine.
-                                Nothing is logged, no account is required, and no third party is
-                                involved. Cloud backends send audio to the provider you configure
-                                — that tradeoff is documented and the choice is yours.
+                                Local backends process audio on your machine. Cloud backends
+                                send it to the endpoint you choose. Saved sessions, debug
+                                recordings and recovery audio can remain on disk; see
+                                <a href="/privacy">privacy details</a>.
                             </p>
                         </details>
                     </div>

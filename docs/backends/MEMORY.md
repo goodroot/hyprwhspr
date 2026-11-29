@@ -16,7 +16,7 @@ Roughly, at default settings:
 | Whisper `large-v3` | whisper.cpp · faster-whisper | ~3 GB |
 | Qwen3-ASR 0.6B | [Qwen3-ASR](QWEN3_ASR.md) | ~1.0 GB + context |
 | Qwen3-ASR 1.7B | Qwen3-ASR | ~2.4 GB + context |
-| Cohere Transcribe | [Cohere Transcribe](COHERE_TRANSCRIBE.md) | 4 GB VRAM · 8 GB RAM on CPU |
+| Cohere Transcribe | [Cohere Transcribe](COHERE_TRANSCRIBE.md) | ~4 GB weights on GPU · ~8 GB on CPU, plus inference overhead |
 | — | [REST API](REST_API.md) · [Realtime WebSocket](REALTIME_WEBSOCKET.md) | none |
 
 Whisper figures are model sizes; expect some overhead on top. Qwen3-ASR's context adds ~0.9 GB at the default 8192 tokens.

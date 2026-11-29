@@ -81,17 +81,17 @@ If a step fails, setup lists the commands that finish it.
 
 ## First use
 
-> Ensure your microphone of choice is available in audio settings!
+Select your microphone in your desktop’s audio settings, then focus the app you want to dictate into.
 
 1. **Log out and back in** if setup asked you to
-2. **Press `Super+Alt+D`** to start dictation - _beep!_
+2. **Press `Super+Alt+D`** to start recording
 3. **Speak naturally**
-4. **Press `Super+Alt+D`** again to stop dictation - _boop!_
-5. **Bam!** Text appears in active buffer!
+4. **Press `Super+Alt+D`** again to transcribe
+5. Text appears in the focused app
 
 > **Recording indicator:** when enabled and its dependencies are available, supported desktops show an overlay or a status notification. Noctalia / Omarchy can match the overlay to your shell theme. See [Themed visualizer](usage/FEEDBACK.md#themed-visualizer) for details.
 
-Any snags, please [create an issue](https://github.com/goodroot/hyprwhspr/issues/new/choose).
+Need help? [Create an issue](https://github.com/goodroot/hyprwhspr/issues/new/choose).
 
 ## Updating
 

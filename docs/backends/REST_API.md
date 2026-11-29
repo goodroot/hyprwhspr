@@ -1,12 +1,12 @@
 # REST API
 
-Use any ASR backend via HTTP API (local or cloud).
+Connect to a supported transcription API or a compatible self-hosted endpoint over HTTP.
 
 ## Cohere 🇨🇦
 
-[Sign up at dashboard.cohere.com](https://dashboard.cohere.com/welcome/register) — Canadian-hosted, same as local Apache 2.0 model.
+[Sign up at dashboard.cohere.com](https://dashboard.cohere.com/welcome/register) for hosted transcription. Check your provider agreement for processing location and retention.
 
-- **Cohere Transcribe** — #1 Open ASR Leaderboard, 5.42 avg WER, 14 languages
+- **Cohere Transcribe** — 14 languages; also available as a [local model](COHERE_TRANSCRIBE.md)
 
 > **Note:** Cohere's API requires a `language` parameter. Set `"language": "en"` (or your language code) in your config alongside the backend selection.
 
@@ -14,7 +14,7 @@ Use any ASR backend via HTTP API (local or cloud).
 
 Bring an API key from OpenAI, and choose from:
 
-- **GPT-4o Transcribe** - Latest model with best accuracy
+- **GPT-4o Transcribe** - General-purpose transcription
 - **GPT-4o Mini Transcribe** - Faster, lighter model
 - **GPT-4o Mini Transcribe (2025-12-15)** - Updated version of the faster, lighter transcription model
 - **GPT Audio Mini (2025-12-15)** - General purpose audio model

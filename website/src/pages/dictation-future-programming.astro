@@ -7,7 +7,7 @@ import BlogPost from "../layouts/BlogPost.astro";
     description="Developers speaking instead of typing have a massive advantage. We've been optimizing the wrong interface. The keyboard made sense when code was the output. Now that language is the input, your voice is faster."
     tag="opinion"
     date="2026-03-28"
-    readTime="4 min read"
+    readTime="3 min read"
 >
     <h2>We've been optimizing the wrong thing</h2>
 
@@ -44,9 +44,8 @@ import BlogPost from "../layouts/BlogPost.astro";
     </p>
 
     <p>
-        Speaking is three to four times faster than typing for most people. More
-        importantly, spoken language carries nuance, context, and intent more
-        naturally than typed prompts. You stop editing as you go. You stop
+        Speaking can make longer explanations easier to get down.
+        There is room to add context and work through a thought out loud. You stop editing as you go. You stop
         abbreviating. You just say what you mean.
     </p>
 
@@ -57,7 +56,7 @@ import BlogPost from "../layouts/BlogPost.astro";
         decisions to their AI assistant while looking at a diagram. Describing a
         bug out loud while the agent reads the stack trace. Talking through a
         refactor the way you'd explain it to a colleague — because that's
-        exactly what the model responds to best.
+        a useful way to make the intent explicit.
     </p>
 
     <p>
@@ -70,11 +69,9 @@ import BlogPost from "../layouts/BlogPost.astro";
     <h2>What's been missing on Linux</h2>
 
     <p>
-        This workflow has been available on macOS and Windows through built-in
-        dictation for years. On Linux, it has been <a
-            href="/linux-speech-to-text">genuinely broken</a
-        > — X11-only tools, cloud dependencies, nothing that survives a compositor
-        switch or a suspend cycle.
+        Linux dictation has to bridge different compositors, input tools and
+        model runtimes. A useful <a href="/linux-speech-to-text">desktop setup</a>
+        brings those pieces together without interrupting your work.
     </p>
 
     <p>
@@ -83,45 +80,22 @@ import BlogPost from "../layouts/BlogPost.astro";
     </p>
 
     <ul>
-        <li>Runs local models — no round-trip to a server, no added latency</li>
+        <li>Runs local models without a round-trip to a server</li>
         <li>
-            Works across every application — terminal, editor, browser, chat
+            Pastes into the apps you use — terminal, editor, browser, chat
         </li>
         <li>Stays out of the way — a hotkey, a beep, done</li>
         <li>
-            Doesn't break — survives suspend, USB reconnects, compositor
-            restarts
+            Recovers from suspend and device reconnects, and explains failures
         </li>
     </ul>
 
-    <h2>The body keeps score</h2>
+    <h2>Give your hands a break</h2>
 
     <p>
-        There's another reason to care about this, and it's not about
-        productivity: <strong>your hands</strong>.
-    </p>
-
-    <p>
-        If you've been programming for a decade or two, you probably know the
-        feeling. The dull ache in your wrists after a long session. The shoulder
-        tension that never fully releases. The occasional twinge that makes you
-        wonder how many more years of this you have left. RSI doesn't announce
-        itself — it accumulates, quietly, until one day it's just part of the
-        job.
-    </p>
-
-    <p>
-        Dictation doesn't fix years of damage, but it changes the load. Speaking
-        instead of typing means hours of keyboard time you're not spending. For
-        longer prompts, explanations, documentation, commit messages — anything
-        where you're producing prose rather than navigating code — your hands
-        get a break. Over weeks and months, that adds up.
-    </p>
-
-    <p>
-        This isn't a minor ergonomic tweak. For some developers, it's the
-        difference between a sustainable career and one cut short by chronic
-        pain.
+        Longer prompts, explanations and documentation do not always need a
+        keyboard. Dictation gives you another way to enter that prose while
+        keeping the keyboard close for navigation and precise edits.
     </p>
 
     <h2>The compounding effect</h2>

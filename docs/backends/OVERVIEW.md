@@ -2,23 +2,24 @@
 
 **Quick pick by hardware:**
 
-- **NVIDIA GPU** → [Cohere Transcribe](COHERE_TRANSCRIBE.md)
+- **CPU or NVIDIA GPU, accuracy focus** → [Cohere Transcribe](COHERE_TRANSCRIBE.md) (GPU recommended)
 - **AMD / Intel GPU** → [Parakeet.cpp](PARAKEET_CPP.md) · [whisper.cpp](WHISPER_CPP.md) (Vulkan) for 99 languages
 - **CPU only** → [Parakeet](PARAKEET.md) or [faster-whisper](FASTER_WHISPER.md)
 - **ARM64** → [Parakeet](PARAKEET.md)
 - **Chinese, Japanese or Korean** → [Qwen3-ASR](QWEN3_ASR.md)
 - **No local setup** → [REST API](REST_API.md)
 
-| Model | Engine | Runs on | Arch | Speed | Accuracy | Memory | Languages |
-|-------|--------|---------|------|:-----:|:--------:|-------:|-----------|
-| Parakeet v3 | ONNX | CPU · NVIDIA | x64 · ARM64 | ●●● | ●●○ | 1 GB | 25 European |
-| Orukeet † | ONNX | CPU · NVIDIA | x64 · ARM64 | ●●● | ●●○ | 1 GB | 25 European |
-| Parakeet v3 † | Parakeet.cpp | CPU · Vulkan | x64 · ARM64 | ●●● | ●●○ | 0.9 GB | 25 European |
-| Whisper turbo | whisper.cpp · faster-whisper | CPU · NVIDIA · Vulkan | x64 · ARM64 | ●●○ | ●●○ | 1.6 GB | 99 |
-| Cohere Transcribe | PyTorch | CPU · NVIDIA | x64 · ARM64 | ●●● | ●●● | 4 GB | 14 |
-| Qwen3-ASR 1.7B † | llama.cpp | CPU · Vulkan | x64 | ●●○ | ●●○ · ●●● CJK | 2.4 GB | 30 |
+| Model | Engine | Runs on | Arch | Languages |
+|-------|--------|---------|------|-----------|
+| Parakeet v3 | ONNX | CPU · NVIDIA | x64 · ARM64 | 25 European |
+| Orukeet † | ONNX | CPU · NVIDIA | x64 · ARM64 | 25 European |
+| Parakeet v3 † | Parakeet.cpp | CPU · Vulkan | x64 · ARM64 | 25 European |
+| Whisper turbo | whisper.cpp · faster-whisper | CPU · NVIDIA · Vulkan | x64 · ARM64 | 99 |
+| Cohere Transcribe | PyTorch | CPU · NVIDIA | x64 · ARM64 | 14 |
+| Qwen3-ASR 1.7B † | llama.cpp | CPU · Vulkan | x64 | 30 |
 
-Speed on each model's best hardware. Accuracy from the [Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard). Memory is RAM or VRAM, roughly. ARM64 runs on CPU. Whisper ships smaller models: [faster-whisper](FASTER_WHISPER.md#available-models), [whisper.cpp](WHISPER_CPP.md#available-models). † Experimental.
+Speed and accuracy depend on your hardware, language and audio. ARM64 runs on CPU. † Experimental.
+See [memory requirements](MEMORY.md) before choosing a model. Whisper also offers smaller models: [faster-whisper](FASTER_WHISPER.md#available-models), [whisper.cpp](WHISPER_CPP.md#available-models).
 
 Cloud or your own server: [REST API](REST_API.md) and [Realtime WebSocket](REALTIME_WEBSOCKET.md). Speed and accuracy follow the provider.
 

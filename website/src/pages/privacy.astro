@@ -10,7 +10,7 @@ import "../styles/global.css";
         <title>Privacy — hyprwhspr</title>
         <meta
             name="description"
-            content="hyprwhspr is free, open source, and built by a solo developer with no corporate incentives. When using local models, nothing leaves your machine."
+            content="How hyprwhspr handles audio, local recordings, credentials and cloud transcription."
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -28,10 +28,10 @@ import "../styles/global.css";
             <main>
                 <div class="title-block">
                     <span class="page-tag">privacy</span>
-                    <h1>Zero shenanigans.</h1>
+                    <h1>Your audio. Your choice.</h1>
                     <p class="lede">
-                        Local and open source. A tool that listens to you should
-                        never report back about you.
+                        Local transcription by default. Optional cloud providers.
+                        Clear control over where your audio goes.
                     </p>
                 </div>
 
@@ -43,9 +43,9 @@ import "../styles/global.css";
                         </div>
                         <p>
                             hyprwhspr is fully open source under the MIT
-                            license. Every line that touches your microphone,
-                            audio, and keystrokes is public and auditable —
-                            nothing compiled, obfuscated, or hidden away.
+                            license. You can inspect how it records audio, calls
+                            transcription backends and inserts text. Its dependencies
+                            include native libraries and prebuilt packages.
                         </p>
                         <p>
                             Want to verify exactly what happens to your audio,
@@ -62,7 +62,7 @@ import "../styles/global.css";
                     <div class="pillar">
                         <div class="pillar-header">
                             <span class="pillar-num">02</span>
-                            <h2>No company. No incentives.</h2>
+                            <h2>No app telemetry.</h2>
                         </div>
                         <p>
                             hyprwhspr is built and maintained by a <a
@@ -71,9 +71,8 @@ import "../styles/global.css";
                             business model that depends on your data.
                         </p>
                         <p>
-                            It exists because it's useful and building it was
-                            interesting. Nobody stands to gain from your data, so
-                            nobody ever will.
+                            The app has no telemetry or analytics reporting.
+                            Service diagnostics are written to your local system journal.
                         </p>
                     </div>
 
@@ -83,15 +82,16 @@ import "../styles/global.css";
                             <h2>Local means local.</h2>
                         </div>
                         <p>
-                            Parakeet, Whisper, onnx-asr, Cohere, Qwen3-ASR: local means local.
-                            Your audio stays on your hardware. Never sent. Never
-                            stored unless you ask.
+                            Local backends process audio on your hardware. Setup and
+                            model downloads need network access; downloaded models can
+                            transcribe offline.
                         </p>
                         <p>
-                            There's no telemetry, analytics, or crash reporting,
-                            and during normal operation it makes no network calls
-                            at all. The service is a local systemd process with
-                            no reason to phone home and nowhere to phone home to.
+                            Audio can be saved by long-form sessions and optional debug
+                            recordings. If a model cannot load, recovery may retain unsent
+                            audio and tell you where it was saved. See
+                            <a href="/docs/usage/recording-modes/">recording modes</a> and
+                            <a href="/docs/backends/memory/">model recovery</a>.
                         </p>
                     </div>
                 </div>
@@ -106,11 +106,18 @@ import "../styles/global.css";
                         their privacy policies.
                     </p>
                     <p>
-                        These are strictly opt-in: the default installation uses
-                        local models only, and a cloud backend won't work until
-                        you configure an API key yourself. It's a deliberate
-                        choice you make — not something you're silently enrolled
-                        in.
+                        Cloud transcription is opt-in. Provider credentials are stored
+                        locally with owner-only file permissions and sent to the relevant
+                        service for authentication. Self-hosted endpoints may not need a key.
+                    </p>
+                </div>
+
+                <div class="cloud-note">
+                    <h3>This website</h3>
+                    <p>
+                        The website loads fonts from Google Fonts, and the model guide
+                        embeds a benchmark image from Hugging Face. Your browser contacts
+                        those services when loading those resources.
                     </p>
                 </div>
             </main>
