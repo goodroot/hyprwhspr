@@ -90,4 +90,4 @@ Every download is checked against its published checksum before it replaces anyt
 hyprwhspr setup auto    # same as: hyprwhspr install auto
 ```
 
-When a required step fails, setup ends with "Setup finished with steps remaining", lists the commands that finish the job, and exits nonzero. Work already done is kept. Without a ready model, the service is not started.
+`hyprwhspr setup` and `setup auto` end the same way. When a required step fails, setup ends with "Setup finished with steps remaining", lists the commands that finish the job, and exits nonzero. Work already done is kept. Without a ready model, the service is not started. Steps you can finish by hand, like logging out and back in, do not fail setup.
