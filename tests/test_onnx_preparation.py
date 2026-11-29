@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import ANY, Mock, patch
 
 from tests.test_setup_command_scope import setup, install
-from cli import onnx, models
+from cli import onnx, models, setup_finish
 import onnx_model
 import orukeet
 from onnx_model import resolve_model, load_model, DEFAULT_MODEL, NEEDS_DOWNLOAD
@@ -199,7 +199,7 @@ class InteractiveSetupTests(unittest.TestCase):
             stack.enter_context(patch.object(onnx, 'log_warning'))
             prepare = stack.enter_context(patch.object(onnx, 'prepare_model', return_value=prepared))
             save = stack.enter_context(patch.object(setup, 'save_selection', side_effect=RuntimeError('stop')))
-            service = stack.enter_context(patch.object(setup, 'setup_systemd'))
+            service = stack.enter_context(patch.object(setup_finish, 'setup_systemd'))
             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             try:
                 outcome = setup.setup_command(python_path='/tmp/mock-python')
@@ -268,14 +268,13 @@ class AutoSetupTests(unittest.TestCase):
              patch.object(backend_installer, 'install_backend', return_value=True) as installer, \
              patch.object(backend_installer, 'detect_gpu_type', return_value=gpu), \
              patch.object(backend_installer, 'download_pywhispercpp_model', return_value=True), \
-             patch.object(install, '_verify_model_downloaded', return_value=True), \
-             patch.object(models, 'download_faster_whisper_model', return_value=True) as fw_download, \
+             patch.object(setup_finish, 'download_faster_whisper_model', return_value=True) as fw_download, \
              patch.object(config_manager, 'ConfigManager', return_value=config), \
              patch.object(install, '_verify_installation_step', return_value=True), \
              patch.object(onnx, 'prepare_model', side_effect=lambda s: events.append(s) or prepared), \
              patch.object(onnx, 'log_warning'), \
-             patch.object(install, 'validate_command'), \
-             patch.object(install, 'systemd_command') as service, \
+             patch.object(setup_finish, 'validate_command', return_value=True), \
+             patch.object(setup_finish, 'setup_systemd') as service, \
              contextlib.redirect_stdout(io.StringIO()):
             outcome = install.omarchy_command(args)
         service.assert_not_called()

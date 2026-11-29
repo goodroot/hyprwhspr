@@ -12,7 +12,7 @@ from tests.test_setup_command_scope import install
 
 # lib/cli.py reads omarchy_command here; the hygiene guard only scans lib/src/cli.
 dispatch_target = install
-from cli import models
+from cli import models, setup_finish
 import backend_installer
 import config_manager
 
@@ -29,43 +29,40 @@ def _config(settings):
 
 
 class AutoSetupOutcomeTests(unittest.TestCase):
-    def _run(self, backend='cpu', model=None, downloaded=True, valid=True, no_systemd=False,
-             service_installed=True, running=True, validated=True, restarted=True, settings=None):
+    def _run(self, backend='cpu', model=None, downloaded=True, no_systemd=False,
+             service_installed=True, running=True, validated=True, settings=None):
         settings = dict(settings or {})
         args = types.SimpleNamespace(backend=backend, model=model, no_waybar=True,
                                      no_systemd=no_systemd)
-        self.calls = {}
         out = io.StringIO()
         with patch.object(install, '_check_mise_active', return_value=(False, '')), \
              patch.object(backend_installer, 'install_backend', return_value=True), \
              patch.object(backend_installer, 'detect_gpu_type', return_value='cpu'), \
              patch.object(backend_installer, 'download_pywhispercpp_model',
                           return_value=downloaded) as download, \
-             patch.object(models, 'download_faster_whisper_model',
+             patch.object(setup_finish, 'download_faster_whisper_model',
                           return_value=downloaded) as fw_download, \
-             patch.object(install, 'check_model_validity', return_value=valid), \
              patch.object(install, '_verify_backend_installation', return_value=True), \
              patch.object(install, '_verify_config_created', return_value=True), \
-             patch.object(install, '_verify_service_running', return_value=running), \
              patch.object(install, '_shortcut_lacks_keyboard_access', return_value=False), \
              patch.object(config_manager, 'ConfigManager', return_value=_config(settings)), \
-             patch.object(install, 'systemd_command', return_value=service_installed) as service, \
-             patch.object(install, 'run_command') as systemctl, \
-             patch.object(install, 'validate_command', return_value=validated), \
-             patch.object(install, 'systemd_restart', return_value=restarted) as restart, \
+             patch.object(setup_finish, 'setup_systemd', return_value=service_installed) as service, \
+             patch.object(setup_finish, '_is_service_running_via_systemd', return_value=running), \
+             patch.object(setup_finish, '_is_running_manually', return_value=False), \
+             patch.object(setup_finish, 'validate_command', return_value=validated), \
              contextlib.redirect_stdout(out):
             outcome = install.omarchy_command(args)
-        self.calls = dict(download=download, fw_download=fw_download, service=service,
-                          systemctl=systemctl, restart=restart)
+        self.calls = dict(download=download, fw_download=fw_download, service=service)
         return outcome, out.getvalue()
 
-    def test_success_names_the_configured_shortcut(self):
+    def test_success_starts_the_service_once_and_names_the_shortcut(self):
         outcome, text = self._run(settings={'primary_shortcut': 'SUPER+SHIFT+R'})
         self.assertIs(outcome, True)
-        self.assertIn('The service is ready', text)
-        self.assertIn('Press SUPER+SHIFT+R to start dictating', text)
+        self.assertIn('Setup finished.', text)
+        self.assertIn('Press SUPER+SHIFT+R to try recording.', text)
         self.assertNotIn('steps remaining', text)
-        self.calls['restart'].assert_called_once()
+        self.calls['service'].assert_called_once_with('install')
+        self.assertEqual(self.calls['download'].call_args.args[0], 'base')
 
     def test_failed_download_skips_the_service_and_lists_repairs(self):
         outcome, text = self._run(model='small', downloaded=False)
@@ -73,15 +70,7 @@ class AutoSetupOutcomeTests(unittest.TestCase):
         self.assertIn('Setup finished with steps remaining', text)
         self.assertIn('hyprwhspr model download small', text)
         self.assertIn('hyprwhspr systemd install', text)
-        self.assertNotIn('start dictating', text)
-        self.calls['service'].assert_not_called()
-        self.calls['systemctl'].assert_not_called()
-        self.calls['restart'].assert_not_called()
-
-    def test_corrupt_model_fails_the_integrity_check(self):
-        outcome, text = self._run(valid=False)
-        self.assertIs(outcome, False)
-        self.assertIn('hyprwhspr model download base', text)
+        self.assertNotIn('to try recording.', text)
         self.calls['service'].assert_not_called()
 
     def test_faster_whisper_download_failure_is_required(self):
@@ -90,12 +79,11 @@ class AutoSetupOutcomeTests(unittest.TestCase):
         self.assertIn('hyprwhspr model download tiny', text)
         self.calls['service'].assert_not_called()
 
-    def test_service_validation_and_restart_failures_are_reported(self):
+    def test_service_and_validation_failures_are_reported(self):
         cases = (
             (dict(service_installed=False), 'hyprwhspr systemd install'),
             (dict(running=False), 'hyprwhspr systemd install'),
             (dict(validated=False), 'hyprwhspr validate'),
-            (dict(restarted=False), 'systemctl --user restart hyprwhspr'),
         )
         for kwargs, repair in cases:
             with self.subTest(**kwargs):
@@ -104,17 +92,11 @@ class AutoSetupOutcomeTests(unittest.TestCase):
                 self.assertIn('Setup finished with steps remaining', text)
                 self.assertIn(repair, text)
 
-    def test_stopped_service_is_not_restarted(self):
-        self._run(running=False)
-        self.calls['restart'].assert_not_called()
-
     def test_skipped_service_is_complete_but_not_ready(self):
         outcome, text = self._run(no_systemd=True)
         self.assertIs(outcome, True)
-        self.assertIn('Installation complete', text)
         self.assertIn('Start the service: hyprwhspr systemd install', text)
-        self.assertNotIn('service is ready', text)
-        self.assertNotIn('1. Press', text)
+        self.assertNotIn('Press', text)
         self.calls['service'].assert_not_called()
 
 
