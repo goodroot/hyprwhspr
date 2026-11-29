@@ -159,6 +159,16 @@ class LiveTypingShutdownTests(unittest.TestCase):
         self.addCleanup(release.set)
         return entered, release
 
+    def _time_out_once_stalled(self, session, entered):
+        # A slow runner could otherwise time out before the worker reaches the stall.
+        done, real_wait = session._done, session._done.wait
+
+        def wait(timeout=None):
+            if timeout == session.FINISH_TIMEOUT_SECS and not done.is_set():
+                entered.wait(2)
+            return real_wait(timeout)
+        done.wait = wait
+
     def test_timeout_discards_queue_and_reserves_delivery_through_cleanup(self):
         injector, session = self._session()
         entered, release = self._stall()
@@ -223,6 +233,7 @@ class LiveTypingShutdownTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 injector, session = self._session({"append_trailing_space": True})
                 entered, release = self._stall()
+                self._time_out_once_stalled(session, entered)
                 calls = []
 
                 def paste(text, stream=None, **kwargs):
@@ -264,6 +275,7 @@ class LiveTypingShutdownTests(unittest.TestCase):
     def test_timeout_during_submit_does_not_dispatch_a_fallback_enter(self):
         injector, session = self._session({"auto_submit": True})
         entered, release = self._stall()
+        self._time_out_once_stalled(session, entered)
 
         def native_enter(chord):
             self.assertEqual(chord, "enter")
@@ -298,6 +310,7 @@ class LiveTypingShutdownTests(unittest.TestCase):
 
     def test_delivery_exception_prevents_submit_and_cleanup_runs_once(self):
         injector, session = self._session()
+        session.FINISH_TIMEOUT_SECS = 5  # not a timeout test; let a slow worker finish
         with (
             mock.patch.object(injector, "_inject_via_clipboard_and_hotkey", side_effect=RuntimeError("paste failed")),
             mock.patch.object(injector, "end_stream", wraps=injector.end_stream) as cleanup,
@@ -314,6 +327,7 @@ class LiveTypingShutdownTests(unittest.TestCase):
     def test_no_live_text_fallback_waits_for_cleanup_and_fails_on_timeout(self):
         injector, session = self._session()
         entered, release = self._stall()
+        self._time_out_once_stalled(session, entered)
 
         def cleanup(*args):
             entered.set()
@@ -337,6 +351,7 @@ class LiveTypingShutdownTests(unittest.TestCase):
 
     def test_cleanup_exception_releases_ownership_and_fails(self):
         injector, session = self._session()
+        session.FINISH_TIMEOUT_SECS = 5  # not a timeout test; let a slow worker finish
         with mock.patch.object(injector, "_finish_stream", side_effect=RuntimeError("cleanup failed")):
             self.assertEqual(session.finish("thank you"), InjectionOutcome.FAILED)
         self.assertTrue(session._done.is_set())
