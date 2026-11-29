@@ -23,13 +23,15 @@ https://github.com/user-attachments/assets/4c223e85-2916-494f-b7b1-766ce1bdc991
 ---
 
 - **Local by default** — Run Parakeet, Whisper, Cohere Transcribe or Qwen3-ASR on your hardware. Cloud APIs are optional.
-- **CPU or GPU** — Choose a backend for your hardware. Unload idle models to free memory.
+- **CPU or GPU** — CUDA, Vulkan or plain CPU. Unload idle models to free memory.
 - **Your recording style** — Toggle, push-to-talk, automatic, continuous or long-form with pause and save.
 - **Text where you work** — Paste into the focused app, with per-app rules, word replacements and optional auto-submit.
+- **Any desktop** — Hyprland, Niri, Sway, GNOME, KDE Plasma, XFCE and more, on Wayland or X11.
 - **Desktop feedback** — A themed visualizer, status notifications and Waybar, Noctalia or Quickshell controls.
 - **Less interruption** — Lower or pause other audio while recording.
 - **Languages and translation** — Choose a model for your language; use Whisper to translate speech to English.
 - **Live transcription** — Optional WebSocket backends, including self-hosted servers. Live typing is experimental.
+- **Files and scripts** — Transcribe WAV or MP3 files, or pipe dictation into your own tools.
 
 ---
 
