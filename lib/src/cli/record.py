@@ -25,6 +25,7 @@ except ImportError:
 # How long `record start` waits for the service to confirm. A refused start
 # (model loading, text still pasting) never flips the status file.
 START_CONFIRM_TIMEOUT = 1.5
+MAX_CAPTURE_ERROR_BYTES = 64 * 1024
 
 
 def record_command(action: str, language: str = None):
@@ -228,17 +229,38 @@ def record_capture_command(language: str = None, trace_processing: bool = False)
             request += "\n"
             s.sendall(request.encode())
 
-            first = True
+            prefix = b"ERROR:"
+            pending = bytearray()
+            streaming = False
             while True:
                 chunk = s.recv(4096)
-                if not chunk:
-                    break
-                if first:
-                    first = False
-                    if chunk.startswith(b"ERROR:"):
-                        msg = chunk.decode().strip().removeprefix("ERROR:")
+                if not streaming:
+                    pending.extend(chunk)
+                    if pending.startswith(prefix):
+                        # A rejection is one line, possibly split across reads.
+                        del pending[MAX_CAPTURE_ERROR_BYTES:]
+                        newline = pending.find(b'\n')
+                        truncated = newline < 0 and len(pending) >= MAX_CAPTURE_ERROR_BYTES
+                        if newline < 0 and chunk and not truncated:
+                            continue
+                        diagnostic = pending if newline < 0 else pending[:newline]
+                        msg = diagnostic[len(prefix):].decode('utf-8', errors='replace').strip()
+                        if truncated:
+                            msg += ' [truncated]'
                         log_error(f"Capture rejected: {msg}")
                         sys.exit(1)
+                    if chunk and prefix.startswith(pending):
+                        continue
+                    # A mismatch (or EOF with a partial prefix) is raw output.
+                    if pending:
+                        sys.stdout.buffer.write(pending)
+                        sys.stdout.flush()
+                    pending.clear()
+                    streaming = True
+                    if chunk:
+                        continue
+                if not chunk:
+                    break
                 sys.stdout.buffer.write(chunk)
                 sys.stdout.flush()
     except KeyboardInterrupt:

@@ -14,11 +14,13 @@ class FakeSocket:
     def __init__(self, chunks):
         self.chunks = iter(chunks)
         self.sent = b""
+        self.closed = False
 
     def __enter__(self):
         return self
 
     def __exit__(self, *args):
+        self.closed = True
         return False
 
     def connect(self, path):
@@ -132,6 +134,49 @@ class RecordCaptureCliTests(unittest.TestCase):
         sent, output = self._capture(["Café\n東京".encode(), b""])
         self.assertEqual(sent, b"capture\n")
         self.assertEqual(output, "Café\n東京".encode())
+
+    def test_partial_prefixes_and_fragmented_transcripts_remain_raw(self):
+        for payload in (b'', b'E', b'ERR', b'ERROR', b'ERRORS: fine',
+                        b'Elsewhere ERROR: fine', 'Café\n東京'.encode()):
+            with self.subTest(payload=payload):
+                chunks = [bytes([byte]) for byte in payload] + [b'']
+                _, output = self._capture(chunks)
+                self.assertEqual(output, payload)
+
+    def assert_capture_rejected(self, chunks, message):
+        sock = FakeSocket(chunks)
+        stdout = FakeStdout()
+        with (
+            mock.patch.object(record, 'SOCKET_FILE'),
+            mock.patch.object(record.socket, 'socket', return_value=sock),
+            mock.patch.object(record.sys, 'stdout', stdout),
+            mock.patch.object(record, 'log_error') as error,
+            self.assertRaises(SystemExit) as raised,
+        ):
+            record.record_capture_command()
+        self.assertEqual(raised.exception.code, 1)
+        self.assertEqual(stdout.buffer.getvalue(), b'')
+        error.assert_called_once_with('Capture rejected: ' + message)
+        self.assertTrue(sock.closed)
+
+    def test_capture_rejection_survives_every_split_boundary(self):
+        payload = 'ERROR:occupé 東京\n'.encode()
+        for split in range(1, len(payload)):
+            with self.subTest(split=split):
+                self.assert_capture_rejected(
+                    [payload[:split], payload[split:]], 'occupé 東京')
+        self.assert_capture_rejected([bytes([byte]) for byte in payload], 'occupé 東京')
+
+    def test_capture_rejection_handles_eof_and_invalid_utf8(self):
+        self.assert_capture_rejected([b'ERROR:busy', b''], 'busy')
+        self.assert_capture_rejected([b'ERROR:', b''], '')
+        self.assert_capture_rejected([b'ERROR:\xff\nignored'], '\ufffd')
+
+    def test_capture_error_buffer_is_bounded(self):
+        with mock.patch.object(record, 'MAX_CAPTURE_ERROR_BYTES', 12):
+            self.assert_capture_rejected([b'ERROR:', b'abcdef'], 'abcdef [truncated]')
+            self.assert_capture_rejected([b'ERROR:abcdefghi\n'], 'abcdef [truncated]')
+            self.assert_capture_rejected([b'ERROR:abcde\n'], 'abcde')
 
     def test_trace_capture_uses_private_trace_verb_and_preserves_json(self):
         payload = b'{"raw":"hello","preprocessed":"hello"}\n'
