@@ -25,6 +25,20 @@ class FakeConfig:
 
 
 class TranscribeCliTests(unittest.TestCase):
+    def test_native_stdout_is_restored_when_exit_flush_fails(self):
+        with (
+            mock.patch.object(transcribe.sys, 'stdout') as stdout,
+            mock.patch.object(transcribe.os, 'dup', return_value=42),
+            mock.patch.object(transcribe.os, 'dup2') as dup2,
+            mock.patch.object(transcribe.os, 'close') as close,
+        ):
+            stdout.flush.side_effect = [None, OSError('flush failed')]
+            with self.assertRaisesRegex(OSError, 'flush failed'):
+                with transcribe._redirect_native_stdout_to_stderr():
+                    pass
+            self.assertEqual(dup2.call_args_list, [mock.call(2, 1), mock.call(42, 1)])
+            close.assert_called_once_with(42)
+
     def test_daemon_transcript_is_the_only_stdout(self):
         stdout = io.StringIO()
         stderr = io.StringIO()

@@ -47,9 +47,11 @@ def _redirect_native_stdout_to_stderr():
     finally:
         try:
             sys.stdout.flush()
-            os.dup2(saved_stdout, 1)
         finally:
-            os.close(saved_stdout)
+            try:
+                os.dup2(saved_stdout, 1)
+            finally:
+                os.close(saved_stdout)
 
 
 def _configured_backend(config):
