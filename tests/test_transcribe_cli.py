@@ -1,4 +1,5 @@
 import io
+import json
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,59 @@ class FakeConfig:
 
 
 class TranscribeCliTests(unittest.TestCase):
+    def test_daemon_response_size_boundaries(self):
+        payload = json.dumps({'ok': True, 'text': 'Café 東京'}, ensure_ascii=False).encode() + b'\n'
+        cases = (
+            ('below', [payload, b''], len(payload) + 1, False),
+            ('exact', [payload[:7], payload[7:], b''], len(payload), False),
+            ('single_overflow', [payload], len(payload) - 1, True),
+            ('cumulative_overflow', [payload[:-1], payload[-1:]], len(payload) - 1, True),
+        )
+        for name, chunks, limit, overflow in cases:
+            with (
+                self.subTest(name=name),
+                mock.patch.object(transcribe, 'SOCKET_FILE'),
+                mock.patch.object(transcribe.socket, 'socket') as factory,
+                mock.patch.object(transcribe, 'MAX_DAEMON_RESPONSE_BYTES', limit),
+            ):
+                client = factory.return_value
+                client.recv.side_effect = chunks
+                if overflow:
+                    with self.assertRaisesRegex(transcribe.TranscribeCommandError, '16 MiB limit'):
+                        transcribe._request_daemon(Path('/tmp/audio.wav'), None, False)
+                else:
+                    self.assertEqual(transcribe._request_daemon(
+                        Path('/tmp/audio.wav'), None, False), 'Café 東京')
+                factory.return_value.__exit__.assert_called_once()
+                self.assertEqual(client.recv.call_count, len(chunks))
+
+    def test_oversized_daemon_response_never_falls_back_or_writes_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'transcript.txt'
+            for existing in (False, True):
+                if existing:
+                    output.write_text('original')
+                with (
+                    self.subTest(existing=existing),
+                    mock.patch.object(transcribe, 'SOCKET_FILE'),
+                    mock.patch.object(transcribe.socket, 'socket') as factory,
+                    mock.patch.object(transcribe, 'MAX_DAEMON_RESPONSE_BYTES', 8),
+                    mock.patch.object(transcribe, 'ConfigManager', return_value=FakeConfig()),
+                    mock.patch.object(transcribe, '_transcribe_standalone') as standalone,
+                    mock.patch.object(transcribe.sys, 'stderr', new_callable=io.StringIO) as stderr,
+                    mock.patch.object(transcribe.sys, 'stdout', new_callable=io.StringIO) as stdout,
+                ):
+                    factory.return_value.recv.return_value = b'x' * 9
+                    self.assertFalse(transcribe.transcribe_command('/tmp/audio.wav', output))
+                    standalone.assert_not_called()
+                    self.assertIn('16 MiB limit', stderr.getvalue())
+                    self.assertEqual(stdout.getvalue(), '')
+                    factory.assert_called_once()
+                    if existing:
+                        self.assertEqual(output.read_text(), 'original')
+                    else:
+                        self.assertFalse(output.exists())
+
     def test_native_stdout_is_restored_when_exit_flush_fails(self):
         with (
             mock.patch.object(transcribe.sys, 'stdout') as stdout,

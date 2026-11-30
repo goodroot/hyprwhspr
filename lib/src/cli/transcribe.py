@@ -27,6 +27,7 @@ class TranscribeCommandError(RuntimeError):
 
 
 DAEMON_RESPONSE_TIMEOUT_SECONDS = 30 * 60
+MAX_DAEMON_RESPONSE_BYTES = 16 * 1024 * 1024
 
 
 @contextlib.contextmanager
@@ -79,10 +80,14 @@ def _request_daemon(input_path, language, clean):
             client.sendall(request)
             client.settimeout(DAEMON_RESPONSE_TIMEOUT_SECONDS)
             chunks = []
+            response_bytes = 0
             while True:
                 chunk = client.recv(65536)
                 if not chunk:
                     break
+                response_bytes += len(chunk)
+                if response_bytes > MAX_DAEMON_RESPONSE_BYTES:
+                    raise TranscribeCommandError('Daemon response exceeds the 16 MiB limit')
                 chunks.append(chunk)
     except socket.timeout as exc:
         raise TranscribeCommandError(
