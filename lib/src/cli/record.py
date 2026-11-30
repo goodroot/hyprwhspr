@@ -2,6 +2,7 @@
 Recording control commands for hyprwhspr (external hotkey integration)
 """
 
+import errno
 import os
 import json
 import sys
@@ -75,26 +76,22 @@ def record_command(action: str, language: str = None):
                 # Open FIFO in non-blocking mode with timeout
                 import select
                 fd = os.open(str(RECORDING_CONTROL_FILE), os.O_WRONLY | os.O_NONBLOCK)
-                fd_closed = False
                 try:
                     # Wait for FIFO to be ready for writing (service is listening)
                     _, ready, _ = select.select([], [fd], [], 2.0)
                     if not ready:
-                        os.close(fd)
-                        fd_closed = True
                         log_error("Service not responding (timeout waiting for FIFO)")
                         log_info("The service may be busy or not running properly")
                         return False
                     os.write(fd, (command + '\n').encode())
                 finally:
-                    if not fd_closed:
-                        os.close(fd)
+                    os.close(fd)
             else:
                 # Fall back to regular file write
                 RECORDING_CONTROL_FILE.write_text(command + '\n')
             return True
         except OSError as e:
-            if e.errno == 6:  # ENXIO - no reader on FIFO
+            if e.errno == errno.ENXIO:  # No reader on FIFO
                 log_error("Service not listening on control FIFO")
                 log_info("Is the hyprwhspr service running?")
                 log_info("Start it with: systemctl --user start hyprwhspr")

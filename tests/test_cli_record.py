@@ -1,5 +1,6 @@
 """CLI record commands: the lagging status file never gates what is sent."""
 import sys
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,34 @@ from cli import record
 
 
 class RecordCommandTests(unittest.TestCase):
+    def test_fifo_descriptor_is_closed_on_success_timeout_and_write_failure(self):
+        for outcome in ('success', 'timeout', 'write_failure'):
+            with (
+                self.subTest(outcome=outcome),
+                mock.patch.object(record, 'RECORDING_CONTROL_FILE') as control,
+                mock.patch.object(record.os, 'open', return_value=42),
+                mock.patch.object(record.os, 'close') as close,
+                mock.patch.object(record.os, 'write') as write,
+                mock.patch('select.select', return_value=([], [] if outcome == 'timeout' else [42], [])),
+                mock.patch.object(record, 'log_error') as error,
+                mock.patch.object(record, 'log_info') as info,
+            ):
+                control.stat.return_value.st_mode = stat.S_IFIFO
+                if outcome == 'write_failure':
+                    write.side_effect = OSError('write failed')
+                record.record_command('release')
+                close.assert_called_once_with(42)
+                if outcome == 'timeout':
+                    write.assert_not_called()
+                else:
+                    write.assert_called_once_with(42, b'release\n')
+                if outcome == 'success':
+                    error.assert_not_called()
+                    info.assert_called_once_with('Release sent')
+                else:
+                    error.assert_called_once()
+                    self.assertNotIn(mock.call('Release sent'), info.call_args_list)
+
     def run_action(self, action, status, service_starts=True):
         with tempfile.TemporaryDirectory() as temp:
             control = Path(temp) / "recording_control"
