@@ -112,7 +112,7 @@ class AudioDucker:
     def duck(self, skip_pids=None) -> bool:
         """Duck active streams except corked players and skip_pids descendants.
 
-        Return whether ducking succeeded; partial failures remain restorable.
+        Return whether any stream was verified ducked; failures remain restorable.
         """
         if not PULSECTL_AVAILABLE:
             return False
@@ -120,12 +120,13 @@ class AudioDucker:
         skip_pids = set(skip_pids or ())
 
         with self._lock:
-            if self._is_ducked:
-                return True  # Already ducked
+            if self._original_volumes:
+                return self._is_ducked  # Do not overwrite an active restore snapshot
 
             self._cycle += 1
             self._expire_pending()
 
+            stream_count = 0
             try:
                 with pulsectl.Pulse('hyprwhspr-ducker') as pulse:
                     multiplier = (100.0 - self._reduction_percent) / 100.0
@@ -139,39 +140,64 @@ class AudioDucker:
                         if skip_pids and self._belongs_to_pids(stream, skip_pids):
                             continue
 
-                        original_vol = self._stream_volume(stream)
-                        key = self._app_key(stream)
-                        matches = self._pending_matches(key, original_vol)
-                        if matches:
-                            original_vol = next(iter(matches))[0]
+                        name = stream.proplist.get('application.name') or 'unknown'
+                        label = f"{name} (stream {stream.index})"
+                        try:
+                            before = tuple(stream.volume.values)
+                            if not before:
+                                raise ValueError("stream has no volume channels")
+                            original_vol = self._stream_volume(stream)
+                            key = self._app_key(stream)
+                            matches = self._pending_matches(key, original_vol)
+                            if matches:
+                                original_vol = next(iter(matches))[0]
+                            elif original_vol == 0 or multiplier == 1:
+                                continue
+                            ducked_vol = original_vol * multiplier
+                            identity = self._stream_identity(stream)
+                            # Keep cleanup possible even if the write or readback raises.
+                            self._original_volumes[stream.index] = (
+                                identity, original_vol, ducked_vol)
                             self._matched_pending.update(
                                 (key, pair, cycle) for pair, cycle in matches.items())
-                        ducked_vol = original_vol * multiplier
-                        self._original_volumes[stream.index] = (
-                            self._stream_identity(stream), original_vol, ducked_vol)
-
-                        pulse.volume_set_all_chans(stream, ducked_vol)
-
-                    self._is_ducked = True
-                    stream_count = len(self._original_volumes)
-                    if stream_count > 0:
-                        print(f"[AUDIO_DUCKER] Ducked {stream_count} stream(s) by {self._reduction_percent:.0f}%", flush=True)
-                    return True
+                            pulse.volume_set_all_chans(stream, ducked_vol)
+                            fresh = pulse.sink_input_info(stream.index)
+                            if self._stream_identity(fresh) != identity:
+                                raise RuntimeError("stream identity changed during verification")
+                            values = tuple(fresh.volume.values)
+                            verified = bool(values) and all(
+                                self._at_level(value, ducked_vol) for value in values)
+                            unchanged = values == before
+                            if unchanged and not matches:
+                                # Readback may precede an asynchronous volume change.
+                                # Retain the snapshot and attempted recovery level.
+                                verified = False
+                            elif values:
+                                self._original_volumes[stream.index] = (
+                                    identity, original_vol, self._stream_volume(fresh))
+                            if verified and ducked_vol < original_vol:
+                                stream_count += 1
+                            elif not verified:
+                                print(f"[AUDIO_DUCKER] Could not confirm ducking {label}: "
+                                      f"requested {ducked_vol:.4f}, observed {values}", flush=True)
+                        except Exception as e:
+                            print(f"[AUDIO_DUCKER] Could not confirm ducking {label}: {e}", flush=True)
 
             except Exception as e:
                 print(f"[AUDIO_DUCKER] Failed to duck audio: {e}", flush=True)
-                # Keep partial ducking restorable.
-                self._is_ducked = bool(self._original_volumes)
-                return False
+
+            self._is_ducked = stream_count > 0
+            if stream_count:
+                print(f"[AUDIO_DUCKER] Ducked {stream_count} stream(s) by {self._reduction_percent:.0f}%", flush=True)
+            return self._is_ducked
 
     def restore(self) -> bool:
         """Restore snapshots and heal matching replacements; return success."""
-        if not PULSECTL_AVAILABLE:
-            return False
-
         with self._lock:
-            if not self._is_ducked:
-                return True  # Not ducked, nothing to restore
+            if not self._original_volumes and not self._pending_restores:
+                return True  # No cleanup obligations, including when unavailable
+            if not PULSECTL_AVAILABLE:
+                return False
 
             live = set()
             try:

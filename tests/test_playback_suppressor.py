@@ -76,12 +76,12 @@ class PlaybackSuppressorTests(unittest.TestCase):
         self.assertFalse(self.suppressor.restore())
         self.pauser.resume_all.assert_called_once_with()
 
-    def test_restore_skips_halves_that_are_not_active(self):
+    def test_restore_checks_ducker_cleanup_even_when_not_verified_active(self):
         self.ducker.is_ducked = False
         self.pauser.is_paused = False
 
         self.assertTrue(self.suppressor.restore())
-        self.ducker.restore.assert_not_called()
+        self.ducker.restore.assert_called_once_with()
         self.pauser.resume_all.assert_not_called()
 
     def test_is_active_covers_either_mechanism(self):

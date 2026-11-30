@@ -72,8 +72,8 @@ class PlaybackSuppressor:
         """
         ok = True
         try:
-            if self._ducker.is_ducked:
-                ok = self._ducker.restore() and ok
+            # An unverified write can still need restoration.
+            ok = self._ducker.restore() and ok
         except Exception as e:
             print(f"[PLAYBACK] Failed to restore ducked audio: {e}", flush=True)
             ok = False

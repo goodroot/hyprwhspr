@@ -187,7 +187,7 @@ Quiet other audio on record:
 - `audio_ducking_mode: "duck"` — `"duck"` lowers volume; `"pause"` pauses media players instead
 - `audio_ducking_percent: 50` — how much to reduce volume BY (default 50 = reduce to 50% of original; 70 = reduce to 30%); in pause mode, applies to apps without player controls
 
-Ducking lowers each application stream's volume, not the device master — your speaker setting is untouched and shell volume OSDs don't fire on every recording. Streams that start mid-recording aren't ducked.
+Ducking lowers each application stream's volume, not the device master — your speaker setting is untouched and shell volume OSDs don't fire on every recording. Streams that start mid-recording aren't ducked. Some apps ignore or reset volume changes and keep playing loud. Pause mode handles players with MPRIS.
 
 Halving a podcast's volume doesn't help; you still miss what was said. Pause mode pauses your players instead and resumes them afterwards, at the same position, with no volume change at all. It uses MPRIS (Firefox, Chromium, Spotify, mpv, VLC, most players); anything without it — game audio, calls, system sounds — is ducked as usual.
 

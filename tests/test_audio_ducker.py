@@ -1,3 +1,4 @@
+import copy
 import sys
 import types
 import unittest
@@ -36,11 +37,16 @@ class FakePulse:
         return False
 
     def sink_input_list(self):
-        return self.streams
+        return copy.deepcopy(self.streams)
+
+    def sink_input_info(self, index):
+        return copy.deepcopy(next(s for s in self.streams if s.index == index))
 
     def volume_set_all_chans(self, stream, volume):
         self.set_volumes[stream.index] = volume
-        stream.volume = types.SimpleNamespace(volume=volume, values=[volume, volume])
+        live = next(s for s in self.streams if s.index == stream.index)
+        live.volume = types.SimpleNamespace(volume=volume, values=[volume, volume])
+        stream.volume = copy.deepcopy(live.volume)
 
 
 def patched(pulse):
@@ -115,7 +121,7 @@ class AudioDuckerTests(unittest.TestCase):
         ducker = audio_ducker.AudioDucker(reduction_percent=50)
 
         with patched(pulse):
-            self.assertFalse(ducker.duck())
+            self.assertTrue(ducker.duck())
             # The stream we already lowered must still be restorable
             self.assertTrue(ducker.is_ducked)
             pulse.volume_set_all_chans = original_set
@@ -151,6 +157,161 @@ class AudioDuckerTests(unittest.TestCase):
 
         self.assertAlmostEqual(pulse.set_volumes[1], 0.8)
         self.assertFalse(ducker.is_ducked)
+
+
+class DuckerVerificationTests(unittest.TestCase):
+    def test_unavailable_ducker_cleanup_is_a_successful_noop(self):
+        with mock.patch.object(audio_ducker, 'PULSECTL_AVAILABLE', False):
+            ducker = audio_ducker.AudioDucker(50)
+            self.assertTrue(ducker.restore())
+
+    def test_pending_corked_replacement_heals_without_verified_ducking(self):
+        pulse = FakePulse([FakeStream(1)])
+        ducker = audio_ducker.AudioDucker(50)
+        with patched(pulse):
+            ducker.duck()
+            pulse.streams = []
+            ducker.restore()
+            pulse.streams = [FakeStream(2, volume=0.5, corked=True)]
+            self.assertFalse(ducker.duck())
+            self.assertTrue(ducker.restore())
+        self.assertEqual(pulse.streams[0].volume.values, [1.0, 1.0])
+
+    def test_silent_noop_does_not_claim_success_from_mutated_snapshot(self):
+        pulse = FakePulse([FakeStream(1, name="Spotify")])
+        ducker = audio_ducker.AudioDucker(70)
+
+        def ignore_write(stream, volume):
+            stream.volume.values = [volume, volume]
+
+        with patched(pulse), mock.patch.object(pulse, 'volume_set_all_chans',
+                                               side_effect=ignore_write), mock.patch('builtins.print') as log:
+            self.assertFalse(ducker.duck())
+            self.assertFalse(ducker.is_ducked)
+            self.assertTrue(ducker.restore())
+        self.assertFalse(ducker._original_volumes)
+        messages = ' '.join(str(c) for c in log.call_args_list)
+        self.assertIn('Could not confirm ducking Spotify (stream 1)', messages)
+        self.assertNotIn('Ducked 1', messages)
+        self.assertEqual(pulse.streams[0].volume.values, [1.0, 1.0])
+
+    def test_delayed_volume_change_stays_restorable(self):
+        for replaced in (False, True):
+            with self.subTest(replaced=replaced):
+                pulse = FakePulse([FakeStream(1)])
+                ducker = audio_ducker.AudioDucker(50)
+                with patched(pulse):
+                    # The server acknowledges the write before publishing its effect.
+                    with mock.patch.object(pulse, 'volume_set_all_chans'):
+                        self.assertFalse(ducker.duck())
+                        self.assertFalse(ducker.duck())
+                    self.assertFalse(ducker.is_ducked)
+                    self.assertEqual(ducker._original_volumes[1][2], 0.5)
+                    if replaced:
+                        pulse.streams = [FakeStream(2, volume=0.5)]
+                    else:
+                        pulse.streams[0].volume.values = [0.5, 0.5]
+                    self.assertTrue(ducker.restore())
+                self.assertEqual(pulse.streams[0].volume.values, [1.0, 1.0])
+
+    def test_empty_channels_do_not_stop_the_sweep(self):
+        malformed = FakeStream(1)
+        malformed.volume.values = []
+        pulse = FakePulse([malformed, FakeStream(2)])
+        ducker = audio_ducker.AudioDucker(50)
+        with patched(pulse):
+            self.assertTrue(ducker.duck())
+            self.assertEqual(pulse.set_volumes, {2: 0.5})
+            self.assertTrue(ducker.restore())
+        self.assertEqual(pulse.streams[1].volume.values, [1.0, 1.0])
+
+    def test_failed_stream_does_not_block_later_success(self):
+        for failure in ('noop', 'raise'):
+            with self.subTest(failure=failure):
+                pulse = FakePulse([FakeStream(1), FakeStream(2)])
+                ducker = audio_ducker.AudioDucker(50)
+                setter = pulse.volume_set_all_chans
+
+                def write(stream, volume):
+                    if stream.index == 1:
+                        if failure == 'raise':
+                            raise RuntimeError('write failed')
+                        return
+                    setter(stream, volume)
+
+                with patched(pulse), mock.patch.object(pulse, 'volume_set_all_chans', side_effect=write), mock.patch('builtins.print') as log:
+                    self.assertTrue(ducker.duck())
+                    self.assertTrue(ducker.is_ducked)
+                self.assertIn(mock.call('[AUDIO_DUCKER] Ducked 1 stream(s) by 50%', flush=True), log.call_args_list)
+                with patched(pulse):
+                    ducker.restore()
+                self.assertEqual(pulse.streams[1].volume.values, [1.0, 1.0])
+
+    def test_read_failure_preserves_cleanup_and_prevents_repeat_duck(self):
+        pulse = FakePulse([FakeStream(1)])
+        ducker = audio_ducker.AudioDucker(50)
+        with patched(pulse), mock.patch.object(pulse, 'sink_input_info', side_effect=RuntimeError('read failed')):
+            self.assertFalse(ducker.duck())
+            self.assertFalse(ducker.is_ducked)
+            self.assertFalse(ducker.duck())
+            self.assertEqual(pulse.streams[0].volume.values, [0.5, 0.5])
+            self.assertTrue(ducker.restore())
+        self.assertEqual(pulse.streams[0].volume.values, [1.0, 1.0])
+
+    def test_partial_and_per_channel_mismatch_remain_restorable(self):
+        for values in ([0.7, 0.7], [0.4, 0.6]):
+            with self.subTest(values=values):
+                pulse = FakePulse([FakeStream(1)])
+                ducker = audio_ducker.AudioDucker(50)
+
+                def write(stream, volume):
+                    pulse.streams[0].volume.values = list(values)
+
+                with patched(pulse), mock.patch.object(pulse, 'volume_set_all_chans', side_effect=write):
+                    self.assertFalse(ducker.duck())
+                self.assertAlmostEqual(ducker._original_volumes[1][2], sum(values) / 2)
+                with patched(pulse):
+                    ducker.restore()
+                self.assertEqual(pulse.streams[0].volume.values, [1.0, 1.0])
+
+    def test_rounding_and_repeated_success(self):
+        pulse = FakePulse([FakeStream(1)])
+        ducker = audio_ducker.AudioDucker(50)
+        with patched(pulse), mock.patch.object(pulse, 'sink_input_info', return_value=FakeStream(1, volume=0.501)):
+            self.assertTrue(ducker.duck())
+            self.assertTrue(ducker.duck())
+            self.assertEqual(pulse.streams[0].volume.values, [0.5, 0.5])
+            ducker.restore()
+        self.assertEqual(pulse.streams[0].volume.values, [1.0, 1.0])
+
+    def test_empty_silent_and_zero_reduction_are_not_suppression(self):
+        for streams, reduction in (([], 50), ([FakeStream(1, volume=0)], 50),
+                                   ([FakeStream(1)], 0)):
+            with self.subTest(streams=streams, reduction=reduction):
+                pulse = FakePulse(streams)
+                ducker = audio_ducker.AudioDucker(reduction)
+                with patched(pulse):
+                    self.assertFalse(ducker.duck())
+                    self.assertFalse(ducker.is_ducked)
+                self.assertFalse(pulse.set_volumes)
+
+    def test_disappearance_and_identity_change_preserve_identity_guard(self):
+        for replacement in ([], [FakeStream(1, pid=999, name="Other", volume=0.2)]):
+            with self.subTest(replacement=replacement):
+                pulse = FakePulse([FakeStream(1, pid=100)])
+                ducker = audio_ducker.AudioDucker(50)
+                setter = pulse.volume_set_all_chans
+
+                def replace(stream, volume):
+                    setter(stream, volume)
+                    pulse.streams = replacement
+
+                with patched(pulse), mock.patch.object(pulse, 'volume_set_all_chans', side_effect=replace):
+                    self.assertFalse(ducker.duck())
+                pulse.set_volumes.clear()
+                with patched(pulse):
+                    self.assertTrue(ducker.restore())
+                self.assertFalse(pulse.set_volumes)
 
 
 class DuckerSelfHealTests(unittest.TestCase):
