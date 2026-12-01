@@ -238,7 +238,7 @@ cat ~/.config/hyprwhspr/config.json | grep model
 
 ### Model download stalled or failed
 
-A download that sends nothing for 60 seconds stops. A checksum mismatch means the file arrived damaged. Either way, your old model stays and no partial file is left behind. Run the same command again:
+For direct model downloads (whisper.cpp, Qwen3-ASR, and Parakeet.cpp), a download that sends nothing for 60 seconds stops. A checksum mismatch means the file arrived damaged. Either way, your old model stays and no partial file is left behind. Faster-whisper uses its own Hugging Face download and cache handling. To retry, run the same command again:
 
 ```bash
 hyprwhspr model download

@@ -82,7 +82,7 @@ hyprwhspr model status
 
 Without a name, Whisper fetches `model` and faster-whisper fetches `faster_whisper_model`. A named download leaves your config alone.
 
-Every download is checked against its published checksum before it replaces anything. A download that stops sending data for 60 seconds fails. A slow one keeps going. A failed download leaves your old file in place; run the same command to start again.
+Direct model downloads for whisper.cpp, Qwen3-ASR, and Parakeet.cpp are checked against their published checksums before replacing existing files. A download that stops sending data for 60 seconds fails. A slow one keeps going. A failed download leaves your old file in place; run the same command to start again. Faster-whisper uses its own Hugging Face download and cache handling.
 
 ## Automated setup
 
