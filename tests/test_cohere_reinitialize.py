@@ -112,6 +112,20 @@ class CohereModelPickTests(unittest.TestCase):
         self.assertEqual(path, '/cached/2.0-nano')
         self.assertEqual(backend.current_model, COHERE_MODELS['2.0-nano'][0])
 
+    def test_auto_never_steps_up_to_a_model_that_does_not_fit(self):
+        for cuda, vram in ((False, 0), (True, 4 * 2**30)):
+            with self.subTest(cuda=cuda):
+                ok, backend, path = self._initialize({}, cuda, vram, cached=('2.0',))
+                self.assertFalse(ok)
+                self.assertIsNone(path)
+                self.assertIn('Nano is not downloaded', backend.model_load_error)
+
+    def test_cuda_setting_without_cuda_says_so(self):
+        ok, backend, path = self._initialize({'cohere_transcribe_device': 'cuda'}, False)
+        self.assertFalse(ok)
+        self.assertIsNone(path)
+        self.assertIn('No CUDA GPU', backend.model_load_error)
+
     def test_explicit_model_is_never_swapped(self):
         ok, backend, path = self._initialize({'cohere_transcribe_model': '2.0'}, False, cached=('2.0-nano',))
         self.assertFalse(ok)

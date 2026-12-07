@@ -29,10 +29,10 @@ except ImportError:
 np = require_package('numpy')
 
 try:
-    from ..backend_utils import (COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir, cohere_model_cached,
+    from ..backend_utils import (COHERE_LANGUAGES, COHERE_MODELS, COHERE_DEFAULT_MODEL, cohere_cache_dir, cohere_model_cached,
                                  release_memory, resolve_cohere_model)
 except ImportError:
-    from backend_utils import (COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir, cohere_model_cached,
+    from backend_utils import (COHERE_LANGUAGES, COHERE_MODELS, COHERE_DEFAULT_MODEL, cohere_cache_dir, cohere_model_cached,
                                release_memory, resolve_cohere_model)
 
 from .base import TranscriptionBackend
@@ -100,6 +100,9 @@ class CohereBackend(TranscriptionBackend):
             device = 'cuda' if torch.cuda.is_available() else 'cpu'
         else:
             device = setting
+        if device == 'cuda' and not torch.cuda.is_available():
+            self.model_load_error = 'No CUDA GPU is available.\nSet cohere_transcribe_device to auto or cpu.'
+            raise RuntimeError(self.model_load_error)
         # float16 overflows at the -1e9 attention mask fill; bfloat16 shares float32's range.
         dtype_setting = self.config.get_setting('cohere_transcribe_dtype', 'bfloat16')
         if device == 'cuda' and dtype_setting in ('float16', 'bfloat16'):
@@ -116,7 +119,8 @@ class CohereBackend(TranscriptionBackend):
             except Exception:
                 pass
         wanted = resolve_cohere_model(setting, device, device == 'cuda', vram)
-        others = tuple(m for m in COHERE_MODELS if m != wanted) if setting not in COHERE_MODELS else ()
+        # Auto may step down to Nano, never up past what the hardware fits.
+        others = (COHERE_DEFAULT_MODEL,) if setting not in COHERE_MODELS and wanted != COHERE_DEFAULT_MODEL else ()
         for model in (wanted,) + others:
             try:
                 path = _cached_model_path(model)
