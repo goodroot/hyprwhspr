@@ -1,8 +1,7 @@
 -r requirements.txt
 torch
-# Tested ceiling (2026-09-28): 5.8 loads silently and transcribes gibberish;
-# 5.9+ fails to load the model's remote code. Retest before raising.
-transformers>=4.56,<5.4,!=5.0.*,!=5.1.*
+# Transcribe 2.0 support is on transformers main only; pin a PyPI release once one ships it.
+transformers @ https://github.com/huggingface/transformers/archive/4d3c8dcf9064055d92f5ff36b6b5e25706cb79c0.zip
 huggingface_hub
 sentencepiece
 protobuf

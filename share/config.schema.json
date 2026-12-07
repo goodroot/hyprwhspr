@@ -563,6 +563,18 @@
       "default": true,
       "description": "Enable built-in Silero VAD to strip silence and reduce hallucination loops"
     },
+    "cohere_transcribe_model": {
+      "type": "string",
+      "enum": ["auto", "2.0-nano", "2.0"],
+      "default": "auto",
+      "description": "Cohere Transcribe model. 'auto' runs Nano on CPU and 2.0 on a GPU with at least 6 GB."
+    },
+    "cohere_transcribe_mode": {
+      "type": "string",
+      "enum": ["clean", "verbatim"],
+      "default": "clean",
+      "description": "Cohere Transcribe output. 'clean' drops fillers and repetitions; 'verbatim' keeps them."
+    },
     "cohere_transcribe_device": {
       "type": "string",
       "enum": ["auto", "cuda", "cpu"],
@@ -574,11 +586,6 @@
       "enum": ["float16", "bfloat16", "float32"],
       "default": "bfloat16",
       "description": "Compute dtype for Cohere Transcribe. GPU runs bfloat16 (the model's native precision); true float16 is not usable as it overflows the attention mask, so a 'float16' setting is treated as bfloat16. 'float32' forces full precision and is used on CPU."
-    },
-    "cohere_transcribe_compile": {
-      "type": "boolean",
-      "default": false,
-      "description": "Enable torch.compile for Cohere Transcribe (faster throughput; adds warmup on first call)."
     },
     "audio_feedback": {
       "type": "boolean",

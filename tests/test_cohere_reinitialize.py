@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "lib" / "src"))
 
+from backend_utils import COHERE_MODELS, resolve_cohere_model
 from backends.cohere_backend import CohereBackend, _cached_model_path
 from service_log import log
 
@@ -31,13 +32,75 @@ class FakeManager:
 
 
 class CohereCachedSnapshotTests(unittest.TestCase):
-    def test_snapshot_resolution_is_local_only(self):
+    def test_snapshot_resolution_is_local_and_pinned(self):
         hub = mock.MagicMock()
         hub.snapshot_download.return_value = '/cached/cohere'
         with mock.patch.dict(sys.modules, {'huggingface_hub': hub}):
-            self.assertEqual(_cached_model_path(), '/cached/cohere')
-        hub.snapshot_download.assert_called_once_with(
-            'CohereLabs/cohere-transcribe-03-2026', local_files_only=True)
+            self.assertEqual(_cached_model_path('2.0-nano'), '/cached/cohere')
+        repo, revision = COHERE_MODELS['2.0-nano'][:2]
+        hub.snapshot_download.assert_called_once_with(repo, revision=revision, local_files_only=True)
+
+
+class ResolveCohereModelTests(unittest.TestCase):
+    def test_table(self):
+        big, small = 12 * 2**30, 4 * 2**30
+        for args, expected in (
+                (('2.0', 'cpu'), '2.0'),                 # explicit wins
+                (('2.0-nano', 'cuda', True, big), '2.0-nano'),
+                (('auto', 'cpu', True, big), '2.0-nano'),
+                (('auto', 'auto', False, 0), '2.0-nano'),
+                (('auto', 'cuda', True, small), '2.0-nano'),
+                (('auto', 'cuda', True, big), '2.0'),
+                ((None, 'auto', True, big), '2.0'),
+                (('03-2026', 'cuda', True, big), '2.0-nano')):  # unknown falls back
+            with self.subTest(args=args):
+                self.assertEqual(resolve_cohere_model(*args), expected)
+
+
+class CohereModelPickTests(unittest.TestCase):
+    def _initialize(self, values, cuda, vram=0, cached=('2.0-nano', '2.0')):
+        torch = mock.MagicMock()
+        torch.cuda.is_available.return_value = cuda
+        torch.cuda.get_device_properties.return_value.total_memory = vram
+        transformers = mock.MagicMock()
+        backend = CohereBackend(FakeManager(FakeConfig(values)))
+
+        def cached_path(model):
+            if model not in cached:
+                raise FileNotFoundError(model)
+            return f'/cached/{model}'
+
+        with mock.patch.dict(sys.modules, {'torch': torch, 'transformers': transformers}), \
+                mock.patch('backends.cohere_backend._cached_model_path', side_effect=cached_path), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            ok = backend.initialize()
+        loader = transformers.AutoModelForSpeechSeq2Seq.from_pretrained
+        return ok, backend, (loader.call_args.args[0] if loader.called else None)
+
+    def test_auto_runs_nano_on_cpu_and_full_on_a_roomy_gpu(self):
+        for cuda, vram, expected in ((False, 0, '2.0-nano'), (True, 4 * 2**30, '2.0-nano'),
+                                     (True, 12 * 2**30, '2.0')):
+            with self.subTest(cuda=cuda, vram=vram):
+                ok, backend, path = self._initialize({}, cuda, vram)
+                self.assertTrue(ok)
+                self.assertEqual(path, f'/cached/{expected}')
+                self.assertEqual(backend.current_model, COHERE_MODELS[expected][0])
+
+    def test_cpu_device_setting_forces_nano_under_auto(self):
+        ok, _, path = self._initialize({'cohere_transcribe_device': 'cpu'}, True, 24 * 2**30)
+        self.assertTrue(ok)
+        self.assertEqual(path, '/cached/2.0-nano')
+
+    def test_missing_model_falls_back_to_the_cached_one(self):
+        ok, _, path = self._initialize({'cohere_transcribe_model': '2.0'}, False, cached=('2.0-nano',))
+        self.assertTrue(ok)
+        self.assertEqual(path, '/cached/2.0-nano')
+
+    def test_nothing_cached_fails_without_loading(self):
+        ok, backend, path = self._initialize({}, False, cached=())
+        self.assertFalse(ok)
+        self.assertIsNone(path)
+        self.assertFalse(backend.is_loaded)
 
 
 class CohereReinitializeTests(unittest.TestCase):
@@ -66,7 +129,6 @@ class CohereReinitializeTests(unittest.TestCase):
 
                 torch, transformers, _, _ = self._modules(False, [], before_processor=loading)
                 with mock.patch.dict(sys.modules, {'torch': torch, 'transformers': transformers}), \
-                        mock.patch('backends.cohere_backend.get_credential', return_value=None), \
                         mock.patch('backends.cohere_backend.release_memory'), \
                         contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
                     self.assertTrue(getattr(self._backend('cpu'), method)())
@@ -85,7 +147,6 @@ class CohereReinitializeTests(unittest.TestCase):
                 self.cached_path.side_effect = FileNotFoundError('No cached snapshot')
                 torch, transformers, _, _ = self._modules(False, [])
                 with mock.patch.dict(sys.modules, {'torch': torch, 'transformers': transformers}), \
-                        mock.patch('backends.cohere_backend.get_credential', return_value=None), \
                         mock.patch('backends.cohere_backend.release_memory'), \
                         contextlib.redirect_stderr(io.StringIO()):
                     self.assertFalse(getattr(self._backend('cpu'), method)())
@@ -123,7 +184,6 @@ class CohereReinitializeTests(unittest.TestCase):
         })))
         backend._cohere_model = object()
         backend._cohere_processor = object()
-        backend._cohere_compile_done = True
         return backend
 
     def test_cuda_releases_old_model_and_clears_cache_before_loading(self):
@@ -148,21 +208,18 @@ class CohereReinitializeTests(unittest.TestCase):
             before_model=assert_model_unloaded,
         )
         with mock.patch.dict(sys.modules, {"torch": torch, "transformers": transformers}), \
-                mock.patch("backends.cohere_backend.get_credential", return_value=None), \
                 mock.patch("gc.collect", side_effect=lambda: events.append("collect")):
             self.assertTrue(backend.reinitialize())
 
         self.assertEqual(events, ["unload", "collect", "empty_cache", "load_processor", "load_model", "move_model"])
         self.assertIs(backend._cohere_processor, processor)
         self.assertIs(backend._cohere_model, model)
-        self.assertFalse(backend._cohere_compile_done)
 
     def test_cpu_reinitialize_collects_without_cuda_cache_clear(self):
         backend = self._backend(device="cpu")
         events = []
         torch, transformers, _, _ = self._modules(False, events)
         with mock.patch.dict(sys.modules, {"torch": torch, "transformers": transformers}), \
-                mock.patch("backends.cohere_backend.get_credential", return_value=None), \
                 mock.patch("gc.collect", side_effect=lambda: events.append("collect")):
             self.assertTrue(backend.reinitialize())
 
@@ -179,7 +236,6 @@ class CohereReinitializeTests(unittest.TestCase):
 
         torch, transformers, _, _ = self._modules(True, events, load_model=fail_load)
         with mock.patch.dict(sys.modules, {"torch": torch, "transformers": transformers}), \
-                mock.patch("backends.cohere_backend.get_credential", return_value=None), \
                 mock.patch("gc.collect", side_effect=lambda: events.append("collect")):
             self.assertFalse(backend.reinitialize())
 
@@ -187,7 +243,6 @@ class CohereReinitializeTests(unittest.TestCase):
         self.assertIsNone(backend._cohere_model)
         self.assertIsNone(backend._cohere_processor)
         self.assertFalse(backend.is_loaded)
-        self.assertFalse(backend._cohere_compile_done)
 
 
 if __name__ == "__main__":

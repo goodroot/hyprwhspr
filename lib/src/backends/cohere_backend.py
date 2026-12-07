@@ -1,8 +1,8 @@
 """
-Cohere Transcribe transcription backend (transformers).
+Cohere Transcribe 2.0 transcription backend (transformers).
 
-Runs CohereLabs/cohere-transcribe via HuggingFace transformers with
-trust_remote_code, on CUDA (bfloat16) or CPU (float32).
+Runs CohereLabs/cohere-transcribe-2.0 or its Nano sibling on CUDA (bfloat16)
+or CPU (float32).
 """
 
 import contextlib
@@ -24,27 +24,23 @@ except ImportError:
 np = require_package('numpy')
 
 try:
-    from ..credential_manager import get_credential
+    from ..backend_utils import COHERE_LANGUAGES, COHERE_MODELS, release_memory, resolve_cohere_model
 except ImportError:
-    from credential_manager import get_credential
-
-try:
-    from ..backend_utils import COHERE_LANGUAGES, release_memory
-except ImportError:
-    from backend_utils import COHERE_LANGUAGES, release_memory
+    from backend_utils import COHERE_LANGUAGES, COHERE_MODELS, release_memory, resolve_cohere_model
 
 from .base import TranscriptionBackend
 
 
-MODEL_ID = 'CohereLabs/cohere-transcribe-03-2026'
+SAMPLE_RATE = 16000
 
 
-def _cached_model_path():
+def _cached_model_path(model):
     from huggingface_hub import snapshot_download
 
+    repo, revision = COHERE_MODELS[model][:2]
     # Some processor/tokenizer loaders drop local_files_only on nested calls.
     # A filesystem path avoids Hub metadata requests even in those code paths.
-    return snapshot_download(MODEL_ID, local_files_only=True)
+    return snapshot_download(repo, revision=revision, local_files_only=True)
 
 
 @contextlib.contextmanager
@@ -87,69 +83,76 @@ class CohereBackend(TranscriptionBackend):
 
     def __init__(self, manager):
         super().__init__(manager)
-        # Cohere Transcribe model (transformers)
         self._cohere_model = None
         self._cohere_processor = None
-        self._cohere_compile_done = False  # True after first torch.compile run; suppression no longer needed
-        self._autodetect_notice_shown = False   # "cannot auto-detect" is said once per model load
         self._rejected_languages = set()        # unsupported codes already reported
 
+    def _device(self, torch):
+        setting = self.config.get_setting('cohere_transcribe_device', 'auto')
+        if setting == 'auto':
+            device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        else:
+            device = setting
+        # float16 overflows at the -1e9 attention mask fill; bfloat16 shares float32's range.
+        dtype_setting = self.config.get_setting('cohere_transcribe_dtype', 'bfloat16')
+        if device == 'cuda' and dtype_setting in ('float16', 'bfloat16'):
+            return device, torch.bfloat16
+        return device, torch.float32
+
+    def _pick_model(self, torch, device):
+        """Resolve the configured model, else whichever other one is cached."""
+        setting = self.config.get_setting('cohere_transcribe_model', 'auto')
+        vram = 0
+        if device == 'cuda':
+            try:
+                vram = int(torch.cuda.get_device_properties(0).total_memory)
+            except Exception:
+                pass
+        wanted = resolve_cohere_model(setting, device, device == 'cuda', vram)
+        for model in (wanted,) + tuple(m for m in COHERE_MODELS if m != wanted):
+            try:
+                path = _cached_model_path(model)
+            except Exception:
+                continue
+            if model != wanted:
+                log(f'[BACKEND] Cohere {wanted} is not downloaded; using cached {model}')
+            return model, path
+        raise FileNotFoundError(
+            f'Cohere Transcribe {wanted} is not downloaded. Run: hyprwhspr model download')
+
+    def _load(self) -> str:
+        import torch
+        from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
+
+        device, dtype = self._device(torch)
+        model, path = self._pick_model(torch, device)
+        log(f'[BACKEND] Loading Cohere {COHERE_MODELS[model][2]} (device={device}, dtype={dtype})')
+        with _quiet_loader_output():
+            self._cohere_processor = AutoProcessor.from_pretrained(path, local_files_only=True)
+            self._cohere_model = AutoModelForSpeechSeq2Seq.from_pretrained(
+                path, dtype=dtype, local_files_only=True,
+            ).to(device)
+        self._cohere_model.eval()
+        return COHERE_MODELS[model][0]
+
     def initialize(self) -> bool:
-        """Configure Cohere Transcribe backend (transformers, CUDA/CPU)"""
+        """Load the configured Cohere Transcribe model."""
         try:
-            import torch
-            from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
+            import torch  # noqa: F401
+            import transformers  # noqa: F401
         except ImportError:
             log('ERROR: cohere-transcribe dependencies not installed. Run: hyprwhspr setup and select cohere-transcribe')
             return False
 
-        model_id = MODEL_ID
-        device_setting = self.config.get_setting('cohere_transcribe_device', 'auto')
-        dtype_setting = self.config.get_setting('cohere_transcribe_dtype', 'bfloat16')
-
-        # Resolve device
-        if device_setting == 'auto':
-            device = 'cuda' if torch.cuda.is_available() else 'cpu'
-        else:
-            device = device_setting
-
-        # Resolve dtype — bfloat16 is required for GPU: float16 overflows at the
-        # -1e9 attention mask fill value (float16 max ~65504). bfloat16 shares
-        # float32's exponent range so handles it correctly at ~4-5 GB VRAM.
-        if device == 'cuda' and dtype_setting in ('float16', 'bfloat16'):
-            torch_dtype = torch.bfloat16
-        else:
-            torch_dtype = torch.float32
-
-        # Get HuggingFace token for gated model access
-        hf_token = None
         try:
-            hf_token = get_credential('huggingface') or None
-        except Exception:
-            pass
-
-        try:
-            log(f'[BACKEND] Loading Cohere Transcribe model (device={device}, dtype={torch_dtype})')
-            model_path = _cached_model_path()
-            # Cohere's trust_remote_code path prints large ANSI-laden blobs that
-            # journald records as "[NNK blob data]". Redirect during from_pretrained.
-            with _quiet_loader_output():
-                self._cohere_processor = AutoProcessor.from_pretrained(
-                    model_path, trust_remote_code=True, token=hf_token,
-                    local_files_only=True)
-                self._cohere_model = AutoModelForSpeechSeq2Seq.from_pretrained(
-                    model_path,
-                    trust_remote_code=True,
-                    dtype=torch_dtype,
-                    token=hf_token,
-                    local_files_only=True,
-                ).to(device)
-            self._cohere_model.eval()
-            log(f'[BACKEND] Cohere Transcribe ready (device={device}, dtype={torch_dtype})')
+            model_id = self._load()
+            log('[BACKEND] Cohere Transcribe ready')
         except Exception as e:
+            self.unload()
             log(f'ERROR: Failed to load Cohere Transcribe model: {e}')
-            import traceback
-            traceback.print_exc()
+            if not isinstance(e, FileNotFoundError):
+                import traceback
+                traceback.print_exc()
             return False
 
         # Surface a broken language at startup rather than on first recording.
@@ -169,9 +172,7 @@ class CohereBackend(TranscriptionBackend):
         return True
 
     def _supported_languages(self) -> tuple:
-        """The loaded model's own list when available, else the shipped copy."""
-        configured = getattr(getattr(self._cohere_model, 'config', None), 'supported_languages', None)
-        return tuple(configured) if configured else COHERE_LANGUAGES
+        return COHERE_LANGUAGES
 
     def _reject_language(self, language: str, setting: str) -> None:
         """Report an unsupported language; the model would only raise on it."""
@@ -193,65 +194,35 @@ class CohereBackend(TranscriptionBackend):
     def transcribe(self, audio_data: np.ndarray, sample_rate: int = 16000,
                    language_override: Optional[str] = None) -> str:
         """Transcribe using Cohere Transcribe (transformers)."""
-        if self._cohere_model is None or self._cohere_processor is None:
+        model, processor = self._cohere_model, self._cohere_processor
+        if model is None or processor is None:
             log('[ERROR] Cohere Transcribe model not initialized')
             return ''
 
         language = language_override if language_override is not None else self.config.get_setting('language', None)
-        language = (language or '').lower()
-        if not language:
-            # The language becomes decoder tokens; the model cannot detect it.
-            language = 'en'
-            if not self._autodetect_notice_shown:
-                self._autodetect_notice_shown = True
-                log('[LANG] cohere-transcribe cannot auto-detect; using en '
-                      '(set "language" for other languages)')
-
-        if language not in self._supported_languages():
+        language = (language or '').lower() or None  # None: the model detects it
+        if language and language not in self._supported_languages():
             self._reject_language(language, 'language')
             return ''
 
-        use_compile = self.config.get_setting('cohere_transcribe_compile', False)
+        mode = self.config.get_setting('cohere_transcribe_mode', 'clean')
+        if mode not in ('clean', 'verbatim'):
+            mode = 'clean'
 
         try:
-            # On the first torch.compile call, triton spawns a C compiler subprocess
-            # whose output (warnings, notes) leaks to journald. Suppress at fd level
-            # for that one call; afterwards the kernel is cached and nothing is emitted.
-            needs_suppress = use_compile and not self._cohere_compile_done
-            if needs_suppress:
-                import os as _os, warnings as _warnings
-                _devnull_fd = _os.open(_os.devnull, _os.O_WRONLY)
-                _old_stderr = _os.dup(2)
-                _os.dup2(_devnull_fd, 2)
-            try:
-                if needs_suppress:
-                    import warnings as _warnings
-                    with _warnings.catch_warnings():
-                        _warnings.simplefilter('ignore')
-                        texts = self._cohere_model.transcribe(
-                            processor=self._cohere_processor,
-                            audio_arrays=[audio_data],
-                            sample_rates=[sample_rate],
-                            language=language,
-                            compile=use_compile,
-                        )
-                else:
-                    texts = self._cohere_model.transcribe(
-                        processor=self._cohere_processor,
-                        audio_arrays=[audio_data],
-                        sample_rates=[sample_rate],
-                        language=language,
-                        compile=use_compile,
-                    )
-            finally:
-                if needs_suppress:
-                    _os.dup2(_old_stderr, 2)
-                    _os.close(_old_stderr)
-                    _os.close(_devnull_fd)
-                    self._cohere_compile_done = True
-            result = texts[0].strip() if texts else ''
+            import torch
+
+            if sample_rate != SAMPLE_RATE:
+                audio_data = self._resample_audio(audio_data, sample_rate, SAMPLE_RATE)
+            inputs = processor.apply_transcription_request(
+                np.asarray(audio_data, dtype=np.float32), language=language, transcript_mode=mode,
+            ).to(model.device, dtype=model.dtype)
+            with torch.inference_mode():
+                outputs = model.generate(**inputs)
+            texts = processor.decode(outputs, skip_special_tokens=True,
+                                     audio_chunk_index=inputs['audio_chunk_index'])
             self._last_use_time = time.monotonic()
-            return result
+            return texts[0].strip() if texts else ''
         except Exception as e:
             log(f'[ERROR] Cohere Transcribe transcription failed: {e}')
             import traceback
@@ -259,42 +230,13 @@ class CohereBackend(TranscriptionBackend):
             return ''
 
     def reinitialize(self) -> bool:
-        """Reinitialize Cohere Transcribe model after suspend/resume."""
+        """Reload the model after suspend/resume or long idle."""
         try:
-            import torch
-            from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
-
             # Drop the old copy first: holding both briefly doubles VRAM (OOM on 8 GB).
             self.unload()
             release_memory()
-
-            model_id = MODEL_ID
-            device_setting = self.config.get_setting('cohere_transcribe_device', 'auto')
-            dtype_setting = self.config.get_setting('cohere_transcribe_dtype', 'bfloat16')
-
-            device = 'cuda' if (device_setting == 'auto' and torch.cuda.is_available()) else device_setting if device_setting != 'auto' else 'cpu'
-            torch_dtype = torch.bfloat16 if (device == 'cuda' and dtype_setting in ('float16', 'bfloat16')) else torch.float32
-
-            hf_token = None
-            try:
-                hf_token = get_credential('huggingface') or None
-            except Exception:
-                pass
-
-            log(f'[MODEL] Reinitializing Cohere Transcribe (device={device})')
-            model_path = _cached_model_path()
-            with _quiet_loader_output():
-                self._cohere_processor = AutoProcessor.from_pretrained(
-                    model_path, trust_remote_code=True, token=hf_token,
-                    local_files_only=True)
-                self._cohere_model = AutoModelForSpeechSeq2Seq.from_pretrained(
-                    model_path,
-                    trust_remote_code=True,
-                    dtype=torch_dtype,
-                    token=hf_token,
-                    local_files_only=True,
-                ).to(device)
-            self._cohere_model.eval()
+            log('[MODEL] Reinitializing Cohere Transcribe')
+            self._load()
             self._last_use_time = time.monotonic()
             return True
         except Exception as e:
@@ -305,7 +247,6 @@ class CohereBackend(TranscriptionBackend):
     def unload(self) -> None:
         self._cohere_model = None
         self._cohere_processor = None
-        self._cohere_compile_done = False  # a fresh model compiles (and leaks output) again
 
     @property
     def is_loaded(self) -> bool:

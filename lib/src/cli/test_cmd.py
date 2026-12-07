@@ -203,11 +203,14 @@ def test_command(live: bool = False, mic_only: bool = False):
         try:
             from transformers import AutoModelForSpeechSeq2Seq  # noqa: F401
             log_success("Cohere Transcribe (transformers) available")
-            hf_cache = Path.home() / '.cache' / 'huggingface' / 'hub' / 'models--CohereLabs--cohere-transcribe-03-2026'
-            if hf_cache.exists():
+            try:
+                from ..backend_utils import COHERE_MODELS, cohere_cache_dir
+            except ImportError:
+                from backend_utils import COHERE_MODELS, cohere_cache_dir
+            if any(cohere_cache_dir(model).exists() for model in COHERE_MODELS):
                 log_success("Model weights cached in ~/.cache/huggingface/hub/")
             else:
-                log_warning("Model weights not yet downloaded — will fetch on first use (~4 GB)")
+                log_warning("Model weights not downloaded. Run: hyprwhspr model download")
             backend_ready = True
         except ImportError:
             log_error("transformers not installed. Run: hyprwhspr setup and select cohere-transcribe")

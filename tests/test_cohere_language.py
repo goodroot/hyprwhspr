@@ -1,5 +1,3 @@
-import contextlib
-import io
 import sys
 import unittest
 from pathlib import Path
@@ -11,7 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "lib" / "src"))
 
-from backend_utils import COHERE_LANGUAGES
 from backends.cohere_backend import CohereBackend
 
 
@@ -31,39 +28,54 @@ class FakeManager:
         self._last_use_time = 0.0
 
 
-class FakeCohereModel:
-    """Mimics the transcribe() contract of CohereLabs/cohere-transcribe."""
+class FakeInputs(dict):
+    def to(self, device, dtype=None):
+        self.moved = (device, dtype)
+        return self
+
+
+class FakeProcessor:
+    """Mimics the CohereAsrV2Processor transcription contract."""
 
     def __init__(self):
-        self.config = type("CohereConfig", (), {
-            "supported_languages": ["ar", "de", "el", "en", "es", "fr", "it",
-                                    "ja", "ko", "nl", "pl", "pt", "vi", "zh"],
-        })()
-        self.calls = []
+        self.requests = []
+        self.decoded_chunks = None
 
-    def transcribe(self, processor, audio_arrays, sample_rates, language, compile):
-        self.calls.append(language)
-        return ["hello"]
+    def apply_transcription_request(self, audio, language, transcript_mode):
+        self.requests.append((language, transcript_mode, len(audio)))
+        return FakeInputs(input_features='features', audio_chunk_index=[(0, None)])
+
+    def decode(self, outputs, skip_special_tokens, audio_chunk_index):
+        self.decoded_chunks = audio_chunk_index
+        return [' hello ']
 
 
-def fake_torch_and_transformers(model):
-    """Stand in for the torch/transformers imports inside initialize()."""
+class FakeModel:
+    device = 'cpu'
+    dtype = 'float32'
+
+    def __init__(self):
+        self.generate_kwargs = None
+
+    def eval(self):
+        return self
+
+    def generate(self, **kwargs):
+        self.generate_kwargs = kwargs
+        return 'ids'
+
+
+def fake_modules(model=None):
     torch = mock.MagicMock()
     torch.cuda.is_available.return_value = False
-
     loaded = mock.MagicMock()
-    loaded.to.return_value = model
-    model.eval = mock.MagicMock()
-
+    loaded.to.return_value = model or FakeModel()
     transformers = mock.MagicMock()
     transformers.AutoModelForSpeechSeq2Seq.from_pretrained.return_value = loaded
-
     return mock.patch.dict(sys.modules, {"torch": torch, "transformers": transformers})
 
 
 class CohereLanguageTests(unittest.TestCase):
-    """The model cannot detect a language, so both gaps must be visible (#233 follow-up)."""
-
     def setUp(self):
         patcher = mock.patch('backends.cohere_backend._cached_model_path', return_value='/cached/cohere')
         patcher.start()
@@ -71,39 +83,55 @@ class CohereLanguageTests(unittest.TestCase):
 
     def _backend(self, values=None):
         backend = CohereBackend(FakeManager(FakeConfig(values)))
-        backend._cohere_model = FakeCohereModel()
-        backend._cohere_processor = object()
+        backend._cohere_model = FakeModel()
+        backend._cohere_processor = FakeProcessor()
         return backend
 
-    def _transcribe(self, backend, language_override=None):
-        with mock.patch("desktop_notify.notify") as notify:
-            text = backend.transcribe(
-                np.zeros(16000, dtype=np.float32), language_override=language_override
-            )
+    def _transcribe(self, backend, language_override=None, sample_rate=16000):
+        with fake_modules(), mock.patch("desktop_notify.notify") as notify:
+            text = backend.transcribe(np.zeros(sample_rate, dtype=np.float32),
+                                      sample_rate=sample_rate, language_override=language_override)
         return text, notify
 
-    def test_unset_language_uses_english_and_says_so_once(self):
+    def test_unset_language_lets_the_model_detect_it(self):
         backend = self._backend()
-        with contextlib.redirect_stdout(io.StringIO()) as printed:
-            self._transcribe(backend)
-            self._transcribe(backend)
+        text, _ = self._transcribe(backend)
 
-        self.assertEqual(backend._cohere_model.calls, ["en", "en"])
-        self.assertEqual(printed.getvalue().count("cannot auto-detect"), 1)
+        self.assertEqual(text, "hello")
+        self.assertEqual(backend._cohere_processor.requests, [(None, 'clean', 16000)])
 
     def test_supported_override_passes_through(self):
         backend = self._backend({"language": "en"})
-        text, _ = self._transcribe(backend, language_override="pt")
+        self._transcribe(backend, language_override="PT")
 
-        self.assertEqual(backend._cohere_model.calls, ["pt"])
-        self.assertEqual(text, "hello")
+        self.assertEqual(backend._cohere_processor.requests[0][0], "pt")
+
+    def test_mode_passes_through_and_bad_mode_falls_back_to_clean(self):
+        for setting, expected in (('verbatim', 'verbatim'), ('loud', 'clean')):
+            with self.subTest(setting=setting):
+                backend = self._backend({"cohere_transcribe_mode": setting})
+                self._transcribe(backend)
+                self.assertEqual(backend._cohere_processor.requests[0][1], expected)
+
+    def test_long_audio_chunks_are_rejoined(self):
+        backend = self._backend()
+        self._transcribe(backend)
+
+        self.assertEqual(backend._cohere_processor.decoded_chunks, [(0, None)])
+        self.assertEqual(backend._cohere_model.generate_kwargs['input_features'], 'features')
+
+    def test_other_sample_rates_are_resampled_to_16k(self):
+        backend = self._backend()
+        self._transcribe(backend, sample_rate=48000)
+
+        self.assertEqual(backend._cohere_processor.requests[0][2], 16000)
 
     def test_unsupported_language_refuses_instead_of_failing_silently(self):
         backend = self._backend({"language": "sv"})
         text, notify = self._transcribe(backend)
 
         self.assertEqual(text, "")
-        self.assertEqual(backend._cohere_model.calls, [])
+        self.assertEqual(backend._cohere_processor.requests, [])
         self.assertEqual(notify.call_count, 1)
         self.assertIn("sv", notify.call_args.args[1])
 
@@ -114,19 +142,12 @@ class CohereLanguageTests(unittest.TestCase):
 
         self.assertEqual(notify.call_count, 0)
 
-    def test_supported_languages_falls_back_when_model_has_no_list(self):
-        backend = self._backend()
-        backend._cohere_model.config = object()
-
-        self.assertEqual(backend._supported_languages(), COHERE_LANGUAGES)
-
     def test_initialize_ignores_secondary_language_without_a_shortcut(self):
         backend = self._backend({"secondary_language": "no"})
         reported = []
         backend._reject_language = lambda language, setting: reported.append((language, setting))
 
-        with fake_torch_and_transformers(backend._cohere_model), \
-                mock.patch("backends.cohere_backend.get_credential", return_value=None):
+        with fake_modules():
             self.assertTrue(backend.initialize())
 
         self.assertEqual(reported, [])
@@ -140,8 +161,7 @@ class CohereLanguageTests(unittest.TestCase):
         reported = []
         backend._reject_language = lambda language, setting: reported.append((language, setting))
 
-        with fake_torch_and_transformers(backend._cohere_model), \
-                mock.patch("backends.cohere_backend.get_credential", return_value=None):
+        with fake_modules():
             self.assertTrue(backend.initialize())
 
         self.assertEqual(reported, [("sv", "language"), ("no", "secondary_language")])

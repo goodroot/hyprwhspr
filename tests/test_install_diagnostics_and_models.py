@@ -99,11 +99,15 @@ class CohereAndModelCommandTests(unittest.TestCase):
                 mock.patch.object(backend_installer, 'run_command', return_value=completed) as run,
             ):
                 self.assertEqual(
-                    backend_installer.download_cohere_transcribe_model('token'),
+                    backend_installer.download_cohere_transcribe_model('2.0-nano'),
                     (True, None),
                 )
         self.assertNotIn('timeout', run.call_args.kwargs)
-        self.assertEqual(run.call_args.kwargs['env']['HF_HUB_DOWNLOAD_TIMEOUT'], '60')
+        env = run.call_args.kwargs['env']
+        self.assertEqual(env['HF_HUB_DOWNLOAD_TIMEOUT'], '60')
+        self.assertEqual((env['HYPRWHSPR_COHERE_REPO'], env['HYPRWHSPR_COHERE_REVISION']),
+                         backend_installer.COHERE_MODELS['2.0-nano'][:2])
+        self.assertIn('tests/*', env['HYPRWHSPR_COHERE_IGNORE'].split(','))
 
     def test_empty_child_diagnostic_falls_back_to_process_error(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -115,7 +119,7 @@ class CohereAndModelCommandTests(unittest.TestCase):
                 mock.patch.object(backend_installer, 'VENV_DIR', venv),
                 mock.patch.object(backend_installer, 'run_command', side_effect=failure),
             ):
-                success, diagnostic = backend_installer.download_cohere_transcribe_model()
+                success, diagnostic = backend_installer.download_cohere_transcribe_model('2.0')
         self.assertFalse(success)
         self.assertIn('exit status 137', diagnostic)
 
@@ -126,12 +130,29 @@ class CohereAndModelCommandTests(unittest.TestCase):
             (venv / 'bin' / 'python').touch()
             with (
                 mock.patch.object(models, 'VENV_DIR', venv),
-                mock.patch.object(models, 'get_credential', return_value='token'),
-                mock.patch.object(models, '_download_cohere', return_value=(True, None)),
+                mock.patch.object(models, 'resolve_cohere_install_model', return_value='2.0-nano'),
+                mock.patch.object(models, '_download_cohere', return_value=(True, None)) as download,
                 mock.patch.object(models, 'set_install_state') as set_state,
             ):
                 self.assertTrue(models.download_cohere_transcribe_model())
-        set_state.assert_called_once_with('completed')
+                self.assertTrue(models.download_cohere_transcribe_model('2.0'))
+                self.assertFalse(models.download_cohere_transcribe_model('03-2026'))
+        self.assertEqual([c.args[0] for c in download.call_args_list], ['2.0-nano', '2.0'])
+        self.assertEqual(set_state.call_count, 2)
+
+    def test_auto_install_model_follows_the_venv_gpu_probe(self):
+        config = mock.Mock()
+        config.get_setting.side_effect = lambda key, default=None: default
+        for stdout, expected in (('0 0\n', '2.0-nano'), ('1 4294967296\n', '2.0-nano'),
+                                 ('1 12884901888\n', '2.0')):
+            with self.subTest(stdout=stdout), mock.patch.object(
+                    backend_installer.subprocess, 'run',
+                    return_value=types.SimpleNamespace(stdout=stdout)):
+                self.assertEqual(backend_installer.resolve_cohere_install_model(config), expected)
+        with mock.patch.object(backend_installer.subprocess, 'run', side_effect=OSError) as run:
+            self.assertEqual(backend_installer.resolve_cohere_install_model(config), '2.0-nano')
+            self.assertEqual(backend_installer.resolve_cohere_install_model(config, '2.0'), '2.0')
+        self.assertEqual(run.call_count, 1)  # explicit models never probe
 
     def test_model_status_absence_is_still_command_success(self):
         config = mock.Mock()
@@ -225,8 +246,6 @@ class CohereAndModelCommandTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 1)
 
     def test_setup_download_failure_records_failed_and_not_completed(self):
-        credential_module = types.SimpleNamespace(
-            get_credential=mock.Mock(return_value='token'))
         states = []
         with (
             mock.patch.object(backend_installer, 'HYPRWHSPR_ROOT', str(ROOT)),
@@ -238,7 +257,7 @@ class CohereAndModelCommandTests(unittest.TestCase):
                               return_value=(False, 'original download traceback')),
             mock.patch.object(backend_installer, 'set_install_state',
                               side_effect=lambda state, error=None: states.append((state, error))),
-            mock.patch.dict(sys.modules, {'credential_manager': credential_module}),
+            mock.patch.object(backend_installer, 'resolve_cohere_install_model', return_value='2.0-nano'),
         ):
             self.assertFalse(backend_installer.install_backend('cohere-transcribe'))
         self.assertIn(('failed', 'original download traceback'), states)

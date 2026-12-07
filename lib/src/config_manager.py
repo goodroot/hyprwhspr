@@ -183,9 +183,10 @@ def build_default_config():
         'faster_whisper_compute_type': 'auto',   # 'auto' → int8 (CUDA and CPU)
         'faster_whisper_vad_filter': True,       # Enable Silero VAD (strips silence, reduces hallucinations)
         # Cohere Transcribe backend settings (transformers, CUDA/CPU)
+        'cohere_transcribe_model': 'auto',       # 'auto' (Nano on CPU, 2.0 on GPU) | '2.0-nano' | '2.0'
+        'cohere_transcribe_mode': 'clean',       # 'clean' drops fillers | 'verbatim'
         'cohere_transcribe_device': 'auto',      # 'auto' | 'cuda' | 'cpu'
         'cohere_transcribe_dtype': 'bfloat16',   # 'bfloat16' | 'float32' — bfloat16 halves VRAM without float16 overflow in attention masking
-        'cohere_transcribe_compile': False,      # torch.compile encoder for faster throughput (adds warmup on first call)
         # Audio feedback settings
         'audio_feedback': True,              # Play sounds on recording start/stop/error
         'audio_volume': 0.5,                 # Master audio feedback volume (0.0-1.0)

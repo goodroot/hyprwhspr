@@ -148,10 +148,40 @@ BACKEND_IMPORT_MODULES = {
     'parakeet-cpp': None,
 }
 
-# Languages CohereLabs/cohere-transcribe accepts. The model has no language
-# detection, so an unset or unsupported language is a user-visible problem;
-# kept here so the CLI can name them without loading the model.
+# Languages Cohere Transcribe accepts; kept here so the CLI can name them without loading the model.
 COHERE_LANGUAGES = ('ar', 'de', 'el', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh')
+
+# key -> (repo, pinned revision, label, size)
+COHERE_MODELS = {
+    '2.0-nano': ('CohereLabs/cohere-transcribe-2.0-nano', '5c711e69110b7a9759876fe2e1ad4d831ab7bdc8',
+                 'Transcribe 2.0 Nano', '~0.9 GB'),
+    '2.0': ('CohereLabs/cohere-transcribe-2.0', '48365bd792a8542f8a833ee468c261106a9dc80d',
+            'Transcribe 2.0', '~4.3 GB'),
+}
+COHERE_DEFAULT_MODEL = '2.0-nano'
+COHERE_MODEL_CHOICES = ('auto',) + tuple(COHERE_MODELS)
+# Repo files the backend never reads.
+COHERE_DOWNLOAD_IGNORE = ('assets/*', 'tests/*', 'README.md')
+# auto picks 2.0 only when it fits beside other GPU work.
+COHERE_FULL_MIN_VRAM = 6 * 1024 ** 3
+
+
+def resolve_cohere_model(setting, device_setting='auto', cuda_available=False, vram_bytes=0):
+    """auto: Nano on CPU, 2.0 on a GPU with room for it."""
+    if setting in COHERE_MODELS:
+        return setting
+    if setting not in (None, '', 'auto'):
+        return COHERE_DEFAULT_MODEL
+    if device_setting == 'cpu' or not cuda_available or (vram_bytes or 0) < COHERE_FULL_MIN_VRAM:
+        return COHERE_DEFAULT_MODEL
+    return '2.0'
+
+
+def cohere_cache_dir(model, hub_dir=None):
+    """Hugging Face cache directory of a Cohere model key."""
+    from pathlib import Path
+    hub_dir = Path(hub_dir) if hub_dir else Path.home() / '.cache' / 'huggingface' / 'hub'
+    return hub_dir / ('models--' + COHERE_MODELS[model][0].replace('/', '--'))
 
 # English names for the languages Qwen3-ASR recognises, keyed by the ISO codes
 # used everywhere else in hyprwhspr. llama.cpp forwards a transcription's
@@ -186,7 +216,7 @@ BACKEND_SUMMARIES = {
     'cpu': 'Whisper via whisper.cpp · CPU',
     'nvidia': 'Whisper via whisper.cpp · NVIDIA (CUDA) · may compile from source',
     'vulkan': 'Whisper via whisper.cpp · Vulkan (AMD/Intel) · may compile from source',
-    'cohere-transcribe': 'Cohere Transcribe · 4 GB VRAM, or 8 GB RAM on CPU · Hugging Face token required',
+    'cohere-transcribe': 'Cohere Transcribe 2.0 · CPU or NVIDIA · ~0.9 GB Nano, ~4.3 GB full',
     'qwen3-asr': 'Qwen3-ASR via llama.cpp · CPU or Vulkan · ~2.4 GB · experimental',
 }
 
@@ -196,7 +226,7 @@ BACKEND_DISPLAY_NAMES = {
     'parakeet-cpp': 'Parakeet.cpp (experimental, CPU/Vulkan)',
     'pywhispercpp': 'Local (pywhispercpp)',
     'onnx-asr': 'Parakeet TDT V3 (onnx-asr, CPU/GPU)',
-    'cohere-transcribe': 'Cohere Transcribe 2B (transformers, CPU/GPU)',
+    'cohere-transcribe': 'Cohere Transcribe 2.0 (transformers, CPU/GPU)',
     'rest-api': 'REST API',
     'realtime-ws': 'Realtime WebSocket',
     'cpu': 'Whisper CPU (pywhispercpp)',

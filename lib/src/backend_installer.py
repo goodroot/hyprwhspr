@@ -41,9 +41,11 @@ except ImportError:
 
 # Shared backend helpers
 try:
-    from .backend_utils import LOCAL_INSTALL_BACKENDS, vulkaninfo_has_hardware_gpu
+    from .backend_utils import (COHERE_DOWNLOAD_IGNORE, COHERE_MODELS, LOCAL_INSTALL_BACKENDS,
+                                resolve_cohere_model, vulkaninfo_has_hardware_gpu)
 except ImportError:
-    from backend_utils import LOCAL_INSTALL_BACKENDS, vulkaninfo_has_hardware_gpu
+    from backend_utils import (COHERE_DOWNLOAD_IGNORE, COHERE_MODELS, LOCAL_INSTALL_BACKENDS,
+                               resolve_cohere_model, vulkaninfo_has_hardware_gpu)
 
 try:
     from .nvidia_probe import responding_gpu_listing
@@ -2809,24 +2811,17 @@ def download_pywhispercpp_model(model_name: str = 'base') -> bool:
 _COHERE_DOWNLOAD_SCRIPT = r'''
 import os, traceback
 try:
+    from huggingface_hub import snapshot_download
     try:
         from huggingface_hub import enable_progress_bars
         enable_progress_bars()
     except ImportError:
         pass
-    from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
-    import torch, sys
-    model_id = "CohereLabs/cohere-transcribe-03-2026"
-    token = os.environ.get("HF_TOKEN") or None
-    print("Downloading processor...", flush=True)
-    AutoProcessor.from_pretrained(model_id, trust_remote_code=True, token=token)
-    print("Downloading model weights (~4 GB)...", flush=True)
-    sys.stdout.flush()
-    model = AutoModelForSpeechSeq2Seq.from_pretrained(
-        model_id, trust_remote_code=True, dtype=torch.bfloat16,
-        low_cpu_mem_usage=True, token=token,
+    snapshot_download(
+        os.environ["HYPRWHSPR_COHERE_REPO"],
+        revision=os.environ["HYPRWHSPR_COHERE_REVISION"],
+        ignore_patterns=os.environ["HYPRWHSPR_COHERE_IGNORE"].split(","),
     )
-    del model
     print("Model downloaded and cached successfully", flush=True)
 except BaseException:
     diagnostic = traceback.format_exc()
@@ -2837,18 +2832,47 @@ except BaseException:
     raise
 '''
 
+_COHERE_GPU_PROBE = (
+    "import torch\n"
+    "c = torch.cuda.is_available()\n"
+    "print(int(c), torch.cuda.get_device_properties(0).total_memory if c else 0)\n"
+)
 
-def download_cohere_transcribe_model(hf_token: Optional[str] = None) -> Tuple[bool, Optional[str]]:
-    """Download Cohere weights through the managed venv without a fixed timeout."""
+
+def resolve_cohere_install_model(config=None, setting=None) -> str:
+    """The model the service will load; auto asks the venv's torch about the GPU."""
+    if config is None:
+        try:
+            from .config_manager import ConfigManager
+        except ImportError:
+            from config_manager import ConfigManager
+        config = ConfigManager()
+    setting = setting or config.get_setting('cohere_transcribe_model', 'auto')
+    device = config.get_setting('cohere_transcribe_device', 'auto')
+    cuda, vram = False, 0
+    if setting not in COHERE_MODELS and device != 'cpu':
+        try:
+            probe = subprocess.run([str(VENV_DIR / 'bin' / 'python'), '-c', _COHERE_GPU_PROBE],
+                                   capture_output=True, text=True, timeout=120, check=True)
+            flag, total = probe.stdout.split()[-2:]
+            cuda, vram = flag == '1', int(total)
+        except Exception:
+            pass
+    return resolve_cohere_model(setting, device, cuda, vram)
+
+
+def download_cohere_transcribe_model(model: str) -> Tuple[bool, Optional[str]]:
+    """Download pinned Cohere weights through the managed venv without a fixed timeout."""
     venv_python = VENV_DIR / 'bin' / 'python'
     if not venv_python.exists():
         return False, f'Cohere Transcribe venv not found at {venv_python}'
-    env = {**os.environ, 'PYTHONUNBUFFERED': '1'}
+    repo, revision = COHERE_MODELS[model][:2]
+    env = {**os.environ, 'PYTHONUNBUFFERED': '1',
+           'HYPRWHSPR_COHERE_REPO': repo, 'HYPRWHSPR_COHERE_REVISION': revision,
+           'HYPRWHSPR_COHERE_IGNORE': ','.join(COHERE_DOWNLOAD_IGNORE)}
     # Hugging Face retries/resumes files itself; this only bounds a stalled read,
     # not the total multi-gigabyte download duration.
     env.setdefault('HF_HUB_DOWNLOAD_TIMEOUT', '60')
-    if hf_token:
-        env['HF_TOKEN'] = hf_token
     diagnostic_file = tempfile.NamedTemporaryFile(
         prefix='hyprwhspr-cohere-download-', suffix='.log', delete=False)
     diagnostic_file.close()
@@ -2887,7 +2911,7 @@ def _complete_pywhispercpp_cpu_fallback(created_items: dict) -> str:
 # ==================== Main Installation Function ====================
 
 def install_backend(backend_type: str, cleanup_on_failure: bool = True, force_rebuild: bool = False,
-                    custom_python: Optional[str] = None) -> bool:
+                    custom_python: Optional[str] = None, cohere_model: Optional[str] = None) -> bool:
     """
     Main function to install backend.
 
@@ -3016,16 +3040,11 @@ def install_backend(backend_type: str, cleanup_on_failure: bool = True, force_re
                 set_install_state('failed', error_msg)
                 return False
 
-            log_info("Downloading Cohere Transcribe model from HuggingFace (~4 GB)...")
+            model = resolve_cohere_install_model(setting=cohere_model)
+            _, _, label, size = COHERE_MODELS[model]
+            log_info(f"Downloading Cohere {label} from Hugging Face ({size})...")
             log_info("This may take several minutes depending on your connection speed.")
-            hf_token = None
-            try:
-                from credential_manager import get_credential
-                hf_token = get_credential('huggingface')
-            except Exception:
-                pass
-
-            downloaded, diagnostic = download_cohere_transcribe_model(hf_token)
+            downloaded, diagnostic = download_cohere_transcribe_model(model)
             if downloaded:
                 log_success("Cohere Transcribe model downloaded and cached")
             else:

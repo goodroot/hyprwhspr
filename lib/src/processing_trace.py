@@ -48,7 +48,12 @@ def _backend_model(config, backend):
     if backend == 'realtime-ws':
         return _setting(config, 'websocket_model', None)
     if backend == 'cohere-transcribe':
-        return 'CohereLabs/cohere-transcribe-03-2026'
+        try:
+            from .backend_utils import COHERE_MODELS
+        except ImportError:
+            from backend_utils import COHERE_MODELS
+        model = _setting(config, 'cohere_transcribe_model', 'auto')
+        return COHERE_MODELS[model][0] if model in COHERE_MODELS else f'cohere-transcribe-2.0 ({model})'
     if backend == 'qwen3-asr':
         return _setting(config, 'qwen3_asr_model', None)
     return _setting(config, 'model', None)
