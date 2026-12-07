@@ -184,5 +184,23 @@ class StartupDependencyCheckTests(unittest.TestCase):
             self.assertLess(lines['_report_missing_dependencies'], lines[init])
 
 
+
+class ModelFailedSignalTests(unittest.TestCase):
+    """The bar learns of a failed model load only through this file."""
+
+    def test_flag_is_mirrored_into_the_bar_file(self):
+        import tempfile
+        main = _import_main_isolated()
+        app = main.hyprwhsprApp.__new__(main.hyprwhsprApp)
+        with tempfile.TemporaryDirectory() as tmp:
+            signal = Path(tmp) / 'model_failed'
+            with patch_app_global(main.hyprwhsprApp, 'MODEL_FAILED_FILE', signal):
+                app._set_backend_init_failed(True)
+                self.assertTrue(app._backend_init_failed)
+                self.assertTrue(signal.exists())
+                app._set_backend_init_failed(False)
+                self.assertFalse(app._backend_init_failed)
+                self.assertFalse(signal.exists())
+
 if __name__ == '__main__':
     unittest.main()

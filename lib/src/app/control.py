@@ -309,7 +309,7 @@ class ControlMixin:
                     if succeeded:
                         self._model_idle_unloaded = False
                         # A reload is also how a failed startup load is retried
-                        self._backend_init_failed = False
+                        self._set_backend_init_failed(False)
                 elif succeeded:
                     self._model_idle_unloaded = automatic
                 # Set under the lock: a newer wake's claim clears this event,
@@ -377,12 +377,12 @@ class ControlMixin:
             if self._model_initializing:
                 return
             self._model_initializing = True
-            self._backend_init_failed = False
+            self._set_backend_init_failed(False)
 
         def _bg_init():
             started = time.monotonic()
             ok = self.whisper_manager.initialize()
-            self._backend_init_failed = not ok
+            self._set_backend_init_failed(not ok)
             self._model_initializing = False
             if ok:
                 log("[READY] Model ready — recording now available")

@@ -11,7 +11,7 @@ from backend_utils import normalize_backend
 from dependency_plan import missing_imports
 from installation import is_nix_install, repair_hint, require_supported_backend
 from paths import (
-    AUDIO_LEVEL_FILE, CONFIG_DIR, LONGFORM_STATE_FILE, MIC_ZERO_VOLUME_FILE, MODEL_UNLOADED_FILE,
+    AUDIO_LEVEL_FILE, CONFIG_DIR, LONGFORM_STATE_FILE, MIC_ZERO_VOLUME_FILE, MODEL_FAILED_FILE, MODEL_UNLOADED_FILE,
     RECORDING_STATUS_FILE, RECOVERY_REQUESTED_FILE, RECOVERY_RESULT_FILE,
     RUNTIME_DIR, TRANSCRIPT_PREVIEW_FILE, VISUALIZER_STATE_FILE,
 )
@@ -128,6 +128,17 @@ class FeedbackMixin:
             self._recovery_confirmed(kind=kind, track='link')
         else:
             self._notify_user("hyprwhspr", "Model ready", urgency="low", kind=kind, slot="model")
+
+    def _set_backend_init_failed(self, failed: bool):
+        """The record gate reads the flag; the bar reads the file."""
+        self._backend_init_failed = failed
+        try:
+            if failed:
+                MODEL_FAILED_FILE.touch()
+            else:
+                MODEL_FAILED_FILE.unlink(missing_ok=True)
+        except OSError:
+            pass
 
     def _report_backend_load_failed(self):
         """A load someone was told to wait for failed. The next record press retries."""
@@ -578,7 +589,7 @@ class FeedbackMixin:
             MIC_ZERO_VOLUME_FILE,
             RECOVERY_REQUESTED_FILE,
             RECOVERY_RESULT_FILE,
-            MODEL_UNLOADED_FILE,
+            MODEL_UNLOADED_FILE, MODEL_FAILED_FILE,
             TRANSCRIPT_PREVIEW_FILE,
             VISUALIZER_STATE_FILE,
         ]

@@ -51,6 +51,8 @@ LONGFORM_SEGMENTS_DIR = TEMP_DIR / 'longform_segments'
 
 # Model lifecycle signal file (presence = model is manually unloaded from memory)
 MODEL_UNLOADED_FILE = RUNTIME_DIR / 'model_unloaded'
+# Presence = the service could not load its model; the bar shows an error
+MODEL_FAILED_FILE = RUNTIME_DIR / 'model_failed'
 
 # Recent raw recordings, kept when 'debug_recordings' is on
 DEBUG_RECORDINGS_DIR = RUNTIME_DIR / 'recordings'
