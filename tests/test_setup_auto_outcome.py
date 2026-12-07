@@ -23,6 +23,7 @@ def _config(settings):
     config = Mock()
     config.default_config = {'recording_mode': 'toggle'}
     config.get_setting.side_effect = lambda key, default=None: settings.get(key, default)
+    config.get_all_settings.side_effect = lambda: dict(settings)
     config.set_setting.side_effect = settings.__setitem__
     config.save_config.return_value = True
     return config
@@ -98,10 +99,31 @@ class AutoSetupOutcomeTests(unittest.TestCase):
                 self.calls['cohere'].assert_not_called()
 
     def test_invalid_cohere_model_stops_before_install(self):
-        outcome, text = self._run(backend=None, model='tiny')
+        outcome, text = self._run(backend='cohere-transcribe', model='tiny')
         self.assertFalse(outcome)
         self.calls['installer'].assert_not_called()
         self.calls['service'].assert_not_called()
+
+    def test_whisper_model_without_backend_keeps_the_old_pick(self):
+        outcome, text = self._run(backend=None, model='base')
+        self.assertTrue(outcome)
+        self.assertEqual(self.settings['transcription_backend'], 'faster-whisper')
+        self.calls['installer'].assert_called_once_with(
+            'faster-whisper', force_rebuild=False, custom_python=None)
+        self.calls['cohere'].assert_not_called()
+
+    def test_rerun_keeps_the_chosen_cohere_model(self):
+        outcome, text = self._run(backend=None, settings={
+            'transcription_backend': 'cohere-transcribe', 'cohere_transcribe_model': '2.0-nano'})
+        self.assertTrue(outcome)
+        self.assertEqual(self.settings['cohere_transcribe_model'], '2.0-nano')
+        self.calls['cohere'].assert_called_once_with('2.0-nano')
+
+    def test_switching_to_cohere_starts_from_auto(self):
+        outcome, text = self._run(backend=None, settings={
+            'transcription_backend': 'faster-whisper', 'cohere_transcribe_model': '2.0'})
+        self.assertTrue(outcome)
+        self.assertEqual(self.settings['cohere_transcribe_model'], 'auto')
 
     def test_cohere_download_failure_prevents_service_start(self):
         outcome, text = self._run(backend=None, downloaded=False)

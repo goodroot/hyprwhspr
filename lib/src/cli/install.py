@@ -365,9 +365,17 @@ def omarchy_command(args=None):
     # 3. Cohere is the default; explicit backend choices remain available.
     gpu_type = None
     backend = explicit_backend or 'cohere-transcribe'
+    if not explicit_backend and explicit_model and explicit_model not in COHERE_MODEL_CHOICES:
+        # A Whisper model without --backend keeps the pre-Cohere hardware pick.
+        gpu_type = detect_gpu_type()
+        backend = 'vulkan' if gpu_type == 'vulkan' else 'faster-whisper'
+        log_info(f"{explicit_model} is not a Cohere model; using {backend}")
     cohere_model = None
     if backend == 'cohere-transcribe':
-        cohere_model = explicit_model or 'auto'
+        settings = ConfigManager().get_all_settings()
+        kept = (settings.get('cohere_transcribe_model')
+                if normalize_backend(settings.get('transcription_backend')) == 'cohere-transcribe' else None)
+        cohere_model = explicit_model or kept or 'auto'
         if cohere_model not in COHERE_MODEL_CHOICES:
             log_error(f"Unknown Cohere model: {cohere_model}. Choose: {', '.join(COHERE_MODEL_CHOICES)}")
             return False
