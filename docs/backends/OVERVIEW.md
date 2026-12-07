@@ -2,7 +2,7 @@
 
 **Quick pick by hardware:**
 
-- **CPU or NVIDIA GPU, accuracy focus** → [Cohere Transcribe](COHERE_TRANSCRIBE.md) (GPU recommended)
+- **CPU or NVIDIA GPU, accuracy focus** → [Cohere Transcribe](COHERE_TRANSCRIBE.md)
 - **AMD / Intel GPU** → [Parakeet.cpp](PARAKEET_CPP.md) · [whisper.cpp](WHISPER_CPP.md) (Vulkan) for 99 languages
 - **CPU only** → [Parakeet](PARAKEET.md) or [faster-whisper](FASTER_WHISPER.md)
 - **ARM64** → [Parakeet](PARAKEET.md)
@@ -15,7 +15,7 @@
 | Orukeet † | ONNX | CPU · NVIDIA | x64 · ARM64 | 25 European |
 | Parakeet v3 † | Parakeet.cpp | CPU · Vulkan | x64 · ARM64 | 25 European |
 | Whisper turbo | whisper.cpp · faster-whisper | CPU · NVIDIA · Vulkan | x64 · ARM64 | 99 |
-| Cohere Transcribe | PyTorch | CPU · NVIDIA | x64 · ARM64 | 14 |
+| Cohere Transcribe 2.0 | PyTorch | CPU · NVIDIA | x64 · ARM64 | 14 |
 | Qwen3-ASR 1.7B † | llama.cpp | CPU · Vulkan | x64 | 30 |
 
 Speed and accuracy depend on your hardware, language and audio. ARM64 runs on CPU. † Experimental.

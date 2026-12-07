@@ -16,14 +16,15 @@ Roughly, at default settings:
 | Whisper `large-v3` | whisper.cpp · faster-whisper | ~3 GB |
 | Qwen3-ASR 0.6B | [Qwen3-ASR](QWEN3_ASR.md) | ~1.0 GB + context |
 | Qwen3-ASR 1.7B | Qwen3-ASR | ~2.4 GB + context |
-| Cohere Transcribe | [Cohere Transcribe](COHERE_TRANSCRIBE.md) | ~4 GB weights on GPU · ~8 GB on CPU, plus inference overhead |
+| Cohere Transcribe 2.0 Nano | [Cohere Transcribe](COHERE_TRANSCRIBE.md) | ~0.9 GB on GPU · ~1.8 GB on CPU |
+| Cohere Transcribe 2.0 | Cohere Transcribe | ~4.3 GB on GPU · ~8.6 GB on CPU |
 | — | [REST API](REST_API.md) · [Realtime WebSocket](REALTIME_WEBSOCKET.md) | none |
 
 Whisper figures are model sizes; expect some overhead on top. Qwen3-ASR's context adds ~0.9 GB at the default 8192 tokens.
 
 ## Spending less
 
-- **Smaller model.** Whisper `base` or `small`, Qwen3-ASR `0.6b-q8_0`.
+- **Smaller model.** Whisper `base` or `small`, Qwen3-ASR `0.6b-q8_0`, Cohere `2.0-nano`.
 - **Quantize.** Parakeet runs `int8` by default (`onnx_asr_quantization`); keep it. faster-whisper's `auto` compute type is `int8`; `float16` and `float32` cost more.
 - **Keep Parakeet's batch at 1.** `onnx_asr_vad_batch_size` trades memory for speed on long GPU recordings. Larger batches can hold several GB.
 - **Keep Cohere on bfloat16.** Its GPU default. `float32` doubles the footprint.

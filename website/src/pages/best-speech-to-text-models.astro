@@ -31,44 +31,27 @@ import BlogPost from "../layouts/BlogPost.astro";
     <h2>Cohere Transcribe</h2>
 
     <p>
-        <strong
-            >Use for: accuracy-focused local transcription. GPU recommended; CPU supported.</strong
-        >
+        <strong>Use for: accuracy-focused local transcription on CPU or GPU.</strong>
     </p>
 
     <p>
-        Cohere’s March 2026 release reported 5.42 average WER versus 7.44
-        for Whisper large-v3 on its benchmark suite. These are published test
-        results, not a guarantee for every language or recording.
-    </p>
-
-    <a
-        href="https://huggingface.co/blog/CohereLabs/cohere-transcribe-03-2026-release"
-        target="_blank"
-        rel="noopener"
-    >
-        <img
-            src="https://cdn-uploads.huggingface.co/production/uploads/6867ac274d8d690302fd0378/VtvUqMr9ibvv47Wj3gvI3.png"
-            alt="Cohere Transcribe benchmark results vs Whisper large-v3"
-            style="width: 100%; border-radius: 6px; border: 1px solid #2a2e42; margin: 1rem 0;"
-        />
-    </a>
-
-    <p>
-        Lower WER is better. Full benchmark details at the <a
-            href="https://huggingface.co/blog/CohereLabs/cohere-transcribe-03-2026-release"
+        Cohere Transcribe 2.0 comes in two sizes. Cohere reports 4.39% average
+        English WER for the 2B model and 5.22% for the 450M Nano, against 7.84%
+        for Whisper large-v3. These are published test results, not a guarantee
+        for every language or recording. Full details in the <a
+            href="https://cohere.com/blog/transcribe-2"
             target="_blank"
-            rel="noopener">Cohere Transcribe release blog</a
+            rel="noopener">Transcribe 2 release</a
         >.
     </p>
 
     <ul>
-        <li>Weights: ~4 GB on GPU (bfloat16) or ~8 GB on CPU (float32), plus inference overhead</li>
+        <li>Nano: ~0.9 GB, suited to CPU. 2.0: ~4.3 GB, suited to GPU.</li>
         <li>
             14 languages including English, German, French, Spanish, Japanese,
-            Korean
+            Korean, with automatic language detection
         </li>
-        <li>Gated model — requires a free Hugging Face token to download</li>
+        <li>Clean output drops fillers; verbatim keeps them</li>
         <li>Privacy: fully local</li>
     </ul>
 
