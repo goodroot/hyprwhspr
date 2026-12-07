@@ -75,9 +75,28 @@ class BackendMenuTests(unittest.TestCase):
 
     def test_same_choice_offers_reinstall(self):
         for confirm, reinstall in ((True, True), (False, False)):
-            result, asked = self._select('cohere-transcribe', ['3'], confirm=confirm)
-            self.assertEqual(result, ('cohere-transcribe', False, reinstall, None))
+            result, asked = self._select('cohere-transcribe', ['3', None], confirm=confirm)
+            self.assertEqual(result, ('cohere-transcribe', False, reinstall, 'auto'))
             self.assertIn('Reinstall backend?', [prompt for prompt, _ in asked])
+
+    def test_cohere_menu_defaults_to_configured_model(self):
+        for setting, entry in ((None, '1'), ('2.0-nano', '2'), ('2.0', '3')):
+            with self.subTest(setting=setting):
+                settings = {'cohere_transcribe_model': setting} if setting else {}
+                result, asked = self._select(None, ['3', None], settings=settings)
+                self.assertEqual(asked[1], ('Select Cohere model', entry))
+                self.assertEqual(result, ('cohere-transcribe', False, False, setting or 'auto'))
+
+    def test_changing_cohere_model_is_not_a_reinstall(self):
+        result, asked = self._select('cohere-transcribe', ['3', '3'])
+        self.assertEqual(result, ('cohere-transcribe', False, False, '2.0'))
+        self.assertNotIn('Reinstall backend?', [prompt for prompt, _ in asked])
+
+
+class SummaryTests(unittest.TestCase):
+    def test_cohere_summary_names_the_model(self):
+        self.assertEqual(setup._cohere_summary('2.0-nano'), 'Cohere Transcribe 2.0 Nano (~0.9 GB)')
+        self.assertIn('Nano on CPU', setup._cohere_summary('auto'))
 
 
 if __name__ == '__main__':

@@ -31,16 +31,23 @@ except ImportError:
     from paths import CONFIG_FILE
 
 try:
-    from ..backend_utils import (BACKEND_DISPLAY_NAMES, BACKEND_SUMMARIES,
+    from ..backend_utils import (BACKEND_DISPLAY_NAMES, BACKEND_SUMMARIES, COHERE_MODELS,
                                  LOCAL_INSTALL_BACKENDS, normalize_backend)
 except ImportError:
-    from backend_utils import (BACKEND_DISPLAY_NAMES, BACKEND_SUMMARIES,
+    from backend_utils import (BACKEND_DISPLAY_NAMES, BACKEND_SUMMARIES, COHERE_MODELS,
                                LOCAL_INSTALL_BACKENDS, normalize_backend)
 
 try:
-    from ..backend_installer import install_backend, VENV_DIR
+    from ..backend_installer import (install_backend, VENV_DIR, download_cohere_transcribe_model,
+                                     resolve_cohere_install_model)
 except ImportError:
-    from backend_installer import install_backend, VENV_DIR
+    from backend_installer import (install_backend, VENV_DIR, download_cohere_transcribe_model,
+                                   resolve_cohere_install_model)
+
+try:
+    from ..qwen3_asr_runtime import DEFAULT_MODEL as DEFAULT_QWEN_MODEL
+except ImportError:
+    from qwen3_asr_runtime import DEFAULT_MODEL as DEFAULT_QWEN_MODEL
 
 try:
     from ..provider_registry import (
@@ -274,6 +281,41 @@ def _prompt_parakeet_selection(existing_cfg, current_backend):
     return backend, model
 
 
+_COHERE_OPTIONS = (
+    ('auto', 'Auto        Nano on CPU, 2.0 on GPU'),
+    ('2.0-nano', f"2.0 Nano    {COHERE_MODELS['2.0-nano'][3]} · fast"),
+    ('2.0', f"2.0         {COHERE_MODELS['2.0'][3]} · most accurate"),
+)
+
+
+def _prompt_cohere_selection(existing_cfg):
+    """Cohere model menu. Returns (backend, model setting)."""
+    current = _configured_model('cohere-transcribe', existing_cfg)
+    keys = [key for key, _ in _COHERE_OPTIONS]
+    for i, (_, label) in enumerate(_COHERE_OPTIONS, 1):
+        print(f"  [{i}] {label}")
+    choice = Prompt.ask("Select Cohere model", choices=[str(i) for i in range(1, len(keys) + 1)],
+                        default=_choice_default(current, keys, '1'))
+    return 'cohere-transcribe', keys[int(choice) - 1]
+
+
+def _cohere_summary(setting):
+    if setting in COHERE_MODELS:
+        _, _, label, size = COHERE_MODELS[setting]
+        return f"Cohere {label} ({size})"
+    return "Cohere auto · Nano on CPU, 2.0 on GPU"
+
+
+def _configured_model(backend, cfg):
+    """The model setting a backend's sub-menu edits, or None."""
+    cfg = cfg or {}
+    if backend == 'onnx-asr':
+        return resolve_model(cfg)[0]
+    if backend == 'cohere-transcribe':
+        return cfg.get('cohere_transcribe_model') or 'auto'
+    return None
+
+
 def _resolve_whisper_engine(current_backend):
     """Keep an installed Whisper engine; else faster-whisper, or whisper.cpp for AMD/Intel."""
     if current_backend in _WHISPER_BACKENDS:
@@ -287,7 +329,7 @@ def _resolve_whisper_engine(current_backend):
 
 
 def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
-    """Prompt for a backend. Returns (backend, cleanup_venv, wants_reinstall, onnx_model)."""
+    """Prompt for a backend. Returns (backend, cleanup_venv, wants_reinstall, model_choice)."""
     current_backend = _detect_current_backend(existing_cfg)
 
     print("\n" + "="*60)
@@ -302,7 +344,7 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
     print("\nLocal:")
     print("  [1] Parakeet     fast · CPU/GPU · 25 European languages")
     print("  [2] Whisper      99 languages · translation")
-    print("  [3] Cohere       high accuracy · GPU recommended")
+    print("  [3] Cohere       14 languages · CPU/GPU")
     print("  [4] Qwen3-ASR    Chinese · Japanese · Korean · experimental")
     print("Cloud:")
     print("  [5] REST API     OpenAI · Groq · Cohere · ElevenLabs · AssemblyAI · custom")
@@ -330,15 +372,16 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
         try:
             choice = Prompt.ask("Select backend", choices=['1', '2', '3', '4', '5', '6'],
                                 default=default_backend_choice)
-            onnx_model = None
+            model_choice = None
             if choice == '1':
-                selected, onnx_model = _prompt_parakeet_selection(existing_cfg, current_backend)
+                selected, model_choice = _prompt_parakeet_selection(existing_cfg, current_backend)
             elif choice == '2':
                 selected = _resolve_whisper_engine(current_backend)
                 print(f"  Engine: {BACKEND_DISPLAY_NAMES.get(selected, selected)}")
+            elif choice == '3':
+                selected, model_choice = _prompt_cohere_selection(existing_cfg)
             else:
-                selected = {'3': 'cohere-transcribe', '4': 'qwen3-asr',
-                            '5': 'rest-api', '6': 'realtime-ws'}[choice]
+                selected = {'4': 'qwen3-asr', '5': 'rest-api', '6': 'realtime-ws'}[choice]
 
             switching_local_backends = False
             if current_backend and current_backend != selected:
@@ -351,13 +394,13 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
                     return (selected, cleanup_venv, False, None)
 
             if current_backend == selected and selected in LOCAL_INSTALL_BACKENDS:
-                # Picking another ONNX model is a model change, not a reinstall.
-                if (selected == 'onnx-asr'
-                        and onnx_model != resolve_model(existing_cfg or {})[0]):
-                    return (selected, False, False, onnx_model)
+                # Picking another model is a model change, not a reinstall.
+                if (model_choice is not None
+                        and model_choice != _configured_model(selected, existing_cfg)):
+                    return (selected, False, False, model_choice)
                 print(f"\n{BACKEND_DISPLAY_NAMES.get(selected, selected)} is already installed.")
                 if not Confirm.ask("Reinstall backend?", default=False):
-                    return (selected, False, False, onnx_model)
+                    return (selected, False, False, model_choice)
             elif current_backend == selected and selected in _CLOUD_BACKENDS:
                 print(f"\n{BACKEND_DISPLAY_NAMES.get(selected, selected)} is already configured.")
                 if not Confirm.ask("Reconfigure backend?", default=False):
@@ -366,7 +409,7 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
             print(f"\n✓ Selected: {BACKEND_DISPLAY_NAMES.get(selected, selected)}")
             # Reinstalling or switching local backends rebuilds a clean venv.
             wants_reinstall = (current_backend == selected) or switching_local_backends
-            return (selected, False, wants_reinstall, onnx_model)
+            return (selected, False, wants_reinstall, model_choice)
         except KeyboardInterrupt:
             print("\n\nCancelled by user.")
             raise
@@ -978,10 +1021,10 @@ def setup_command(python_path: Optional[str] = None):
         return False
     
     # Handle tuple or string return (backward compatibility)
-    onnx_model = None
+    model_choice = None
     if isinstance(backend_result, tuple):
         if len(backend_result) == 4:
-            backend, cleanup_venv, wants_reinstall, onnx_model = backend_result
+            backend, cleanup_venv, wants_reinstall, model_choice = backend_result
         elif len(backend_result) == 3:
             backend, cleanup_venv, wants_reinstall = backend_result
         elif len(backend_result) == 2:
@@ -1005,7 +1048,8 @@ def setup_command(python_path: Optional[str] = None):
     
     onnx_selection = None
     if backend_normalized == 'onnx-asr':
-        onnx_selection = resolve_model(existing_cfg, onnx_model)
+        onnx_selection = resolve_model(existing_cfg, model_choice)
+    cohere_model = model_choice if backend_normalized == 'cohere-transcribe' else None
 
     # Handle backend switching
     if current_backend and current_backend != backend_normalized and not os.environ.get("HYPRWHSPR_GENERATION"):
@@ -1046,34 +1090,10 @@ def setup_command(python_path: Optional[str] = None):
             else:
                 backend_install_skipped = False
 
-                # Cohere Transcribe is a gated HuggingFace model — each user must accept
-                # the license and authenticate with their own token before downloading.
-                if backend_normalized == 'cohere-transcribe':
-                    existing_hf_token = get_credential('huggingface')
-                    if existing_hf_token:
-                        log_success("HuggingFace token already saved — skipping prompt")
-                    else:
-                        print("\nCohere Transcribe is a gated model on HuggingFace.")
-                        print("Before continuing:")
-                        print("  1. Accept the license at: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026")
-                        print("  2. Generate a read token at: https://huggingface.co/settings/tokens")
-                        hf_token = Prompt.ask("\nHuggingFace token", password=True)
-                        if hf_token and hf_token.strip():
-                            token_clean = hf_token.strip()
-                            # Basic format check: HF read tokens start with "hf_"
-                            if not token_clean.startswith('hf_'):
-                                log_warning("Token doesn't start with 'hf_' — double-check you copied a read token")
-                            else:
-                                masked = token_clean[:6] + '*' * (len(token_clean) - 9) + token_clean[-3:]
-                                log_success(f"Token received: {masked} ({len(token_clean)} chars)")
-                            save_credential('huggingface', token_clean)
-                            log_success("HuggingFace token securely saved")
-                        else:
-                            log_warning("No token provided — model download will likely fail")
-
                 # Pass force_rebuild=True when reinstalling to ensure clean venv
                 # Use normalized backend to ensure 'amd' -> 'vulkan' for new installs
-                if not install_backend(backend_normalized, force_rebuild=wants_reinstall, custom_python=python_path):
+                if not install_backend(backend_normalized, force_rebuild=wants_reinstall,
+                                       custom_python=python_path, cohere_model=cohere_model):
                     log_error("Backend installation failed. Setup cannot continue.")
                     return False
                 
@@ -1081,6 +1101,16 @@ def setup_command(python_path: Optional[str] = None):
     if onnx_selection and not backend_install_skipped:
         current = resolve_model(existing_cfg) if current_backend == backend_normalized else None
         onnx_selection = prepare_selection(onnx_selection, current)
+
+    # A Cohere model change on an installed backend only downloads the model.
+    if cohere_model and current_backend == backend_normalized and not wants_reinstall:
+        model = resolve_cohere_install_model(setting=cohere_model)
+        _, _, label, size = COHERE_MODELS[model]
+        log_info(f"Downloading Cohere {label} ({size})...")
+        downloaded, diagnostic = download_cohere_transcribe_model(model)
+        if not downloaded:
+            log_error(diagnostic or 'Cohere Transcribe model download failed')
+            remaining.need('Download the model with: hyprwhspr model download')
 
     # Step 2: Provider/model selection (if REST API backend)
     remote_config = None
@@ -1149,8 +1179,7 @@ def setup_command(python_path: Optional[str] = None):
     if not backend_install_skipped:
         if backend_normalized not in ['rest-api', 'remote', 'realtime-ws', 'onnx-asr', 'parakeet-cpp', 'faster-whisper', 'cohere-transcribe', 'qwen3-asr']:
             # Local backend - prompt for model selection
-            # Note: ONNX-ASR, faster-whisper, cohere-transcribe and qwen3-asr
-            # all carry their own models and never use Whisper.cpp ones.
+            # Other local backends pick or carry their own models.
             selected_model = _prompt_model_selection(current_model=existing_cfg.get('model'))
         elif backend_normalized == 'faster-whisper':
             faster_whisper_model = _prompt_faster_whisper_model_selection(current_model=existing_cfg.get('faster_whisper_model'))
@@ -1438,11 +1467,11 @@ def setup_command(python_path: Optional[str] = None):
     elif backend_normalized == 'onnx-asr':
         print(f"Model: {onnx_selection[0]}")
     elif backend_normalized == 'cohere-transcribe':
-        print("Model: CohereLabs/cohere-transcribe-03-2026 (~4 GB, downloaded during setup)")
+        print(f"Model: {_cohere_summary(cohere_model or _configured_model(backend_normalized, existing_cfg))}")
     elif backend_normalized == 'parakeet-cpp':
         print('Model: Parakeet TDT v3 Q8_0 (experimental)')
     elif backend_normalized == 'qwen3-asr':
-        print("Model: Qwen3-ASR 1.7B Q8_0 (~2.4 GB, downloaded during setup)")
+        print(f"Model: Qwen3-ASR {existing_cfg.get('qwen3_asr_model') or DEFAULT_QWEN_MODEL}")
     print(f"Waybar integration: {'Yes' if setup_waybar_choice else 'No'}")
     if noctalia_installed:
         print(f"Noctalia integration: {'Yes' if setup_noctalia_choice else 'No'}")
@@ -1516,9 +1545,12 @@ def setup_command(python_path: Optional[str] = None):
             setup_config(backend=backend_normalized, remote_config=remote_config)
         else:
             setup_config(backend=backend_normalized, model=selected_model)
-        if faster_whisper_model:
+        if faster_whisper_model or cohere_model:
             config = ConfigManager()
-            config.set_setting('faster_whisper_model', faster_whisper_model)
+            if faster_whisper_model:
+                config.set_setting('faster_whisper_model', faster_whisper_model)
+            if cohere_model:
+                config.set_setting('cohere_transcribe_model', cohere_model)
             config.save_config()
         
         # Step 2: Bar integration
