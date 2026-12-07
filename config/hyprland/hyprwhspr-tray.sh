@@ -724,15 +724,15 @@ get_current_state() {
         fi
     fi
     
+    # The service could not load its model; this outranks an earlier unload
+    if [[ -f "$RUNTIME_DIR/model_failed" ]]; then
+        echo "error:model_failed"; return
+    fi
+
     # Service is running - check if model is manually unloaded
     local model_unloaded_file="$RUNTIME_DIR/model_unloaded"
     if [[ -f "$model_unloaded_file" ]]; then
         echo "unloaded"; return
-    fi
-
-    # The service could not load its model; nothing else matters until it does
-    if [[ -f "$RUNTIME_DIR/model_failed" ]]; then
-        echo "error:model_failed"; return
     fi
 
     # Service is running - check if recording
