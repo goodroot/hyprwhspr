@@ -101,10 +101,17 @@ class CohereModelPickTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(path, '/cached/2.0-nano')
 
-    def test_missing_model_falls_back_to_the_cached_one(self):
-        ok, _, path = self._initialize({'cohere_transcribe_model': '2.0'}, False, cached=('2.0-nano',))
+    def test_auto_falls_back_to_the_cached_model(self):
+        ok, backend, path = self._initialize({}, True, 24 * 2**30, cached=('2.0-nano',))
         self.assertTrue(ok)
         self.assertEqual(path, '/cached/2.0-nano')
+        self.assertEqual(backend.current_model, COHERE_MODELS['2.0-nano'][0])
+
+    def test_explicit_model_is_never_swapped(self):
+        ok, backend, path = self._initialize({'cohere_transcribe_model': '2.0'}, False, cached=('2.0-nano',))
+        self.assertFalse(ok)
+        self.assertIsNone(path)
+        self.assertIn('2.0 is not downloaded', backend.model_load_error)
 
     def test_nothing_cached_fails_without_loading(self):
         ok, backend, path = self._initialize({}, False, cached=())

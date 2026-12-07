@@ -102,7 +102,7 @@ class CohereBackend(TranscriptionBackend):
         return device, torch.float32
 
     def _pick_model(self, torch, device):
-        """Resolve the configured model, else whichever other one is cached."""
+        """Resolve the configured model; auto may settle for the other cached one."""
         setting = self.config.get_setting('cohere_transcribe_model', 'auto')
         vram = 0
         if device == 'cuda':
@@ -111,7 +111,8 @@ class CohereBackend(TranscriptionBackend):
             except Exception:
                 pass
         wanted = resolve_cohere_model(setting, device, device == 'cuda', vram)
-        for model in (wanted,) + tuple(m for m in COHERE_MODELS if m != wanted):
+        others = tuple(m for m in COHERE_MODELS if m != wanted) if setting not in COHERE_MODELS else ()
+        for model in (wanted,) + others:
             try:
                 path = _cached_model_path(model)
             except Exception:
@@ -142,7 +143,8 @@ class CohereBackend(TranscriptionBackend):
                 path, dtype=dtype, local_files_only=True,
             ).to(device)
         self._cohere_model.eval()
-        return COHERE_MODELS[model][0]
+        self.current_model = COHERE_MODELS[model][0]
+        return self.current_model
 
     def initialize(self) -> bool:
         """Load the configured Cohere Transcribe model."""
