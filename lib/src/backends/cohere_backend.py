@@ -34,6 +34,7 @@ from .base import TranscriptionBackend
 
 
 SAMPLE_RATE = 16000
+NEEDS_SETUP = 'Cohere Transcribe 2 is here.\nRun: hyprwhspr setup to update.'
 
 
 def _cached_model_path(model):
@@ -86,6 +87,7 @@ class CohereBackend(TranscriptionBackend):
         self._cohere_model = None
         self._cohere_processor = None
         self._rejected_languages = set()        # unsupported codes already reported
+        self.model_load_error = None            # the fix, shown in the alert and the bar
 
     def _device(self, torch):
         setting = self.config.get_setting('cohere_transcribe_device', 'auto')
@@ -117,12 +119,19 @@ class CohereBackend(TranscriptionBackend):
             if model != wanted:
                 log(f'[BACKEND] Cohere {wanted} is not downloaded; using cached {model}')
             return model, path
-        raise FileNotFoundError(
-            f'Cohere Transcribe {wanted} is not downloaded. Run: hyprwhspr model download')
+        self.model_load_error = (f'Cohere {COHERE_MODELS[wanted][2]} is not downloaded.\n'
+                                 'Run: hyprwhspr model download')
+        raise FileNotFoundError(self.model_load_error)
 
     def _load(self) -> str:
         import torch
+        import transformers
         from transformers import AutoProcessor, AutoModelForSpeechSeq2Seq
+
+        self.model_load_error = None
+        if not hasattr(transformers, 'CohereAsrV2ForConditionalGeneration'):
+            self.model_load_error = NEEDS_SETUP  # venv predates Transcribe 2
+            raise RuntimeError(f'transformers {transformers.__version__} predates Transcribe 2. Run: hyprwhspr setup')
 
         device, dtype = self._device(torch)
         model, path = self._pick_model(torch, device)
@@ -150,7 +159,7 @@ class CohereBackend(TranscriptionBackend):
         except Exception as e:
             self.unload()
             log(f'ERROR: Failed to load Cohere Transcribe model: {e}')
-            if not isinstance(e, FileNotFoundError):
+            if not self.model_load_error:
                 import traceback
                 traceback.print_exc()
             return False

@@ -4,6 +4,7 @@ import os
 import tempfile
 import sys
 import threading
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -13,7 +14,7 @@ sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "lib" / "src"))
 
 from backend_utils import COHERE_MODELS, resolve_cohere_model
-from backends.cohere_backend import CohereBackend, _cached_model_path
+from backends.cohere_backend import NEEDS_SETUP, CohereBackend, _cached_model_path
 from service_log import log
 
 
@@ -107,6 +108,30 @@ class CohereModelPickTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIsNone(path)
         self.assertFalse(backend.is_loaded)
+        self.assertIn('hyprwhspr model download', backend.model_load_error)
+
+    def test_pre_transcribe_2_venv_points_to_setup(self):
+        torch = mock.MagicMock()
+        torch.cuda.is_available.return_value = False
+        loader = mock.MagicMock()
+        old = types.SimpleNamespace(__version__='5.3.0', AutoProcessor=loader,
+                                    AutoModelForSpeechSeq2Seq=loader)
+        backend = CohereBackend(FakeManager(FakeConfig({})))
+        with mock.patch.dict(sys.modules, {'torch': torch, 'transformers': old}), \
+                mock.patch('backends.cohere_backend._cached_model_path', return_value='/cached/2.0'), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertFalse(backend.initialize())
+        self.assertEqual(backend.model_load_error, NEEDS_SETUP)
+        loader.from_pretrained.assert_not_called()
+
+    def test_successful_load_clears_an_earlier_failure(self):
+        ok, backend, _ = self._initialize({}, False, cached=())
+        self.assertFalse(ok)
+        with mock.patch.dict(sys.modules, {'torch': mock.MagicMock(), 'transformers': mock.MagicMock()}), \
+                mock.patch('backends.cohere_backend._cached_model_path', return_value='/cached/2.0-nano'), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(backend.reinitialize())
+        self.assertIsNone(backend.model_load_error)
 
 
 class CohereReinitializeTests(unittest.TestCase):

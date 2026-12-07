@@ -640,7 +640,9 @@ emit_json() {
                     tooltip="hyprwhspr: Microphone not available\n\nMicrophone hardware is present but cannot capture audio.\nThis often happens after suspend/resume or boot.\n\nPlease unplug and replug your USB microphone.\n\nLeft-click: Start recording\nRight-click: Restart service"
                     ;;
                 model_failed)
-                    tooltip="hyprwhspr: Model failed to load\n\nSee: journalctl --user -u hyprwhspr\nFix it, then record to retry.\n\nLeft-click: Retry\nRight-click: Restart service"
+                    local detail
+                    detail=$(head -c 300 "$RUNTIME_DIR/model_failed" 2>/dev/null | tr -d '"\\')
+                    tooltip="hyprwhspr: Model failed to load\n\n${detail:-See: journalctl --user -u hyprwhspr}\n\nLeft-click: Retry\nRight-click: Restart service"
                     ;;
                 mic_no_audio)
                     tooltip="hyprwhspr: Recording but no audio input\n\nRecording is active but microphone is not providing audio.\nThis indicates the mic needs to be reconnected.\n\nPlease unplug and replug your USB microphone.\n\nLeft-click: Start recording\nRight-click: Restart service"

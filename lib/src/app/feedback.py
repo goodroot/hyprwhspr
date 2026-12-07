@@ -134,7 +134,8 @@ class FeedbackMixin:
         self._backend_init_failed = failed
         try:
             if failed:
-                MODEL_FAILED_FILE.touch()
+                repair = getattr(self.whisper_manager, 'model_load_error', None)
+                MODEL_FAILED_FILE.write_text(repair if isinstance(repair, str) else '')
             else:
                 MODEL_FAILED_FILE.unlink(missing_ok=True)
         except OSError:

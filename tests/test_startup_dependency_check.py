@@ -195,9 +195,10 @@ class ModelFailedSignalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             signal = Path(tmp) / 'model_failed'
             with patch_app_global(main.hyprwhsprApp, 'MODEL_FAILED_FILE', signal):
+                app.whisper_manager = mock.Mock(model_load_error='Run: hyprwhspr setup to update.')
                 app._set_backend_init_failed(True)
                 self.assertTrue(app._backend_init_failed)
-                self.assertTrue(signal.exists())
+                self.assertEqual(signal.read_text(), 'Run: hyprwhspr setup to update.')
                 app._set_backend_init_failed(False)
                 self.assertFalse(app._backend_init_failed)
                 self.assertFalse(signal.exists())
