@@ -269,13 +269,13 @@ def main():
     
     # Route to appropriate command handler
     try:
-        from installation import is_nix_install, nix_command_error, require_supported_backend
+        from installation import is_nix_install, nix_command_error, nix_summary, require_supported_backend
         ownership_error = nix_command_error(args)
         if ownership_error:
             parser.exit(1, ownership_error + '\n')
         if is_nix_install():
             if args.command == 'install' and args.install_action == 'status':
-                print('Installation: Nix-managed (beta, Whisper.cpp CPU). Update through your Nix configuration or profile.')
+                print(f'Installation: {nix_summary()}. Update through your Nix configuration or profile.')
                 return
             # Transcribe and test fail through WhisperManager; only a download
             # would fetch a model the package cannot run.

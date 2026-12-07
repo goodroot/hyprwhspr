@@ -167,6 +167,12 @@ class NixCohereTests(unittest.TestCase):
         self.assertIn('hyprwhspr model download', backend.model_load_error)
         self.assertNotIn('setup', backend.model_load_error)
 
+    def test_status_names_the_shipped_backends(self):
+        from installation import nix_summary
+        self.assertEqual(nix_summary(), 'Nix-managed (beta, Whisper.cpp CPU, Cohere Nano)')
+        with mock.patch.dict(os.environ, {'HYPRWHSPR_NIX_BACKENDS': 'cpu,pywhispercpp,cohere-transcribe,qwen3-asr'}):
+            self.assertEqual(nix_summary(), 'Nix-managed (beta, Whisper.cpp CPU, Cohere Nano, Qwen3-ASR)')
+
     def test_setup_guidance_follows_configured_model(self):
         guidance = nix_command_error(argparse.Namespace(command='setup'))
         self.assertIn('hyprwhspr model download', guidance)

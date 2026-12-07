@@ -36,9 +36,9 @@ except ImportError:
                                 run_command)
 
 try:
-    from ..installation import is_nix_install
+    from ..installation import is_nix_install, nix_summary
 except ImportError:
-    from installation import is_nix_install
+    from installation import is_nix_install, nix_summary
 
 from ._shared import SERVICE_NAME
 from .models import (model_status, onnx_asr_model_status,
@@ -58,7 +58,7 @@ def status_command():
     print("\n[Installation]")
     state, error = ('nix', None) if is_nix_install() else get_install_state()
     if state == 'nix':
-        log_success('Installation: Nix-managed (beta, Whisper.cpp CPU)')
+        log_success(f'Installation: {nix_summary()}')
     elif state == 'completed':
         log_success("Installation state: completed")
     elif state == 'failed':

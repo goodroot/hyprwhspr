@@ -28,6 +28,16 @@ def repair_hint(default: str) -> str:
     return NIX_REPAIR_HINT if is_nix_install() else default
 
 
+NIX_BACKEND_LABELS = {'pywhispercpp': 'Whisper.cpp CPU', 'cpu': 'Whisper.cpp CPU',
+                      'cohere-transcribe': 'Cohere Nano', 'qwen3-asr': 'Qwen3-ASR'}
+
+
+def nix_summary() -> str:
+    """One status line naming the backends this Nix package ships."""
+    labels = dict.fromkeys(NIX_BACKEND_LABELS.get(name, name) for name in nix_backends())
+    return f"Nix-managed (beta, {', '.join(labels)})"
+
+
 def nix_backends() -> tuple[str, ...]:
     raw = os.environ.get('HYPRWHSPR_NIX_BACKENDS', '')
     names = tuple(dict.fromkeys(
