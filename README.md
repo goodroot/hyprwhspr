@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/4c223e85-2916-494f-b7b1-766ce1bdc991
 - **Fast defaults** — Models stay loaded between recordings.
 - **Offline and private** — Local transcription stays on your machine. Cloud is optional.
 - **Local models** — Cohere Transcribe, Parakeet TDT V3, Orukeet, Whisper and Qwen3-ASR.
-- **CPU or GPU** — Cohere Transcribe 2.0 Nano for CPU dictation; CUDA and Vulkan on supported backends.
+- **CPU or GPU** — Cohere Transcribe 2.0 Nano for CPU dictation; CUDA/Vulkan/NVIDIA where supported.
 - **Free up GPU memory** — Unload models on demand or when idle.
 - **Multilingual** — Many languages, including Qwen3-ASR for Chinese, Japanese and Korean.
 - **Translation** — Translate speech to English with a compatible Whisper model.
