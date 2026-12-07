@@ -2868,6 +2868,12 @@ def choose_cohere_model(config=None, setting=None):
         return setting, ''
     if device == 'cpu':
         return resolve_cohere_model(setting, device), 'CPU set in config'
+    try:
+        from .installation import is_nix_install
+    except ImportError:
+        from installation import is_nix_install
+    if is_nix_install():
+        return resolve_cohere_model(setting, 'cpu'), 'Nix package runs on CPU'
     vram = gpu_memory_bytes()
     model = resolve_cohere_model(setting, device, vram > 0, vram)
     if not vram:

@@ -421,7 +421,8 @@ def list_cohere_transcribe_models(config=None):
         marker = "  (selected)" if model == setting else ""
         print(f"  - {model:<9} {label}  {size}{marker}")
     marker = "  (selected)" if setting not in COHERE_MODELS else ""
-    print(f"  - {'auto':<9} 2.0 on NVIDIA with 6 GB or more, else Nano{marker}")
+    auto = resolve_cohere_install_model(config, 'auto')
+    print(f"  - {'auto':<9} 2.0 on NVIDIA with 6 GB or more, else Nano · here: {COHERE_MODELS[auto][2]}{marker}")
     print()
     print("Storage: ~/.cache/huggingface/hub/")
     print("Precision: bfloat16 on GPU, float32 on CPU")

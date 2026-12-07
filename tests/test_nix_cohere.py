@@ -118,6 +118,15 @@ class NixCohereTests(unittest.TestCase):
                 download.assert_not_called()
         self.assertEqual(self.path.read_bytes(), saved)
 
+    def test_auto_picks_nano_on_nix_despite_an_nvidia_gpu(self):
+        config = self.config()
+        config.set_setting('cohere_transcribe_model', 'auto')
+        config.set_setting('cohere_transcribe_device', 'auto')
+        with mock.patch.object(backend_installer, 'gpu_memory_bytes', return_value=24 * 2**30) as probe:
+            self.assertEqual(backend_installer.choose_cohere_model(config),
+                             ('2.0-nano', 'Nix package runs on CPU'))
+        probe.assert_not_called()
+
     def test_missing_packaged_python_suggests_rebuild(self):
         ok, message = backend_installer.download_cohere_transcribe_model('2.0-nano')
         self.assertFalse(ok)
