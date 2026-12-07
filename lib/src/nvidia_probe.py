@@ -1,5 +1,6 @@
 """Small, dependency-free NVIDIA hardware and driver probe."""
 
+import os
 import re
 import shutil
 import subprocess
@@ -41,15 +42,27 @@ def responding_gpu_listing(
 
 def gpu_memory_bytes(
         runner: Callable = subprocess.run,
-        which: Callable[[str], Optional[str]] = shutil.which) -> int:
-    """Total memory of GPU 0 in bytes; 0 when no NVIDIA GPU responds."""
+        which: Callable[[str], Optional[str]] = shutil.which,
+        visible: Optional[str] = None) -> int:
+    """Total memory in bytes of the smallest GPU CUDA may use; 0 when none responds."""
     if responding_gpu_listing(runner=runner, which=which) is None:
         return 0
+    if visible is None:
+        visible = os.environ.get('CUDA_VISIBLE_DEVICES')
     try:
         result = runner(
-            ["nvidia-smi", "-i", "0", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            ["nvidia-smi", "--query-gpu=uuid,memory.total", "--format=csv,noheader,nounits"],
             capture_output=True, check=False, timeout=2, text=True,
         )
-        return int(float((result.stdout or "").split()[0])) * 1024 ** 2  # reported in MiB
-    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        gpus = [(uuid.strip(), int(float(mib)) * 1024 ** 2)  # reported in MiB
+                for uuid, mib in (line.split(',') for line in (result.stdout or '').splitlines() if line.strip())]
+    except (OSError, subprocess.SubprocessError, ValueError):
         return 0
+    if visible is not None:
+        wanted = [entry.strip() for entry in visible.split(',') if entry.strip()]
+        if not wanted or wanted[0] == '-1':
+            return 0
+        # Plain indices follow CUDA's device order, not nvidia-smi's: only UUIDs map exactly.
+        if all(entry.startswith(('GPU-', 'MIG-')) for entry in wanted):
+            gpus = [gpu for gpu in gpus if any(gpu[0].startswith(entry) for entry in wanted)]
+    return min((size for _, size in gpus), default=0)
