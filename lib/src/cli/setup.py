@@ -340,13 +340,13 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
         print("\nNo backend currently configured.")
 
     print("\nLocal:")
-    print("  [1] Parakeet     fast · CPU/GPU · 25 European languages")
-    print("  [2] Whisper      99 languages · translation")
-    print("  [3] Cohere       14 languages · CPU/GPU")
-    print("  [4] Qwen3-ASR    Chinese · Japanese · Korean · experimental")
+    print("  [1] NVIDIA Parakeet V3   fast · CPU/GPU · 25 European languages")
+    print("  [2] OpenAI Whisper       99 languages · translation")
+    print("  [3] Cohere Transcribe-2  14 languages · CPU/GPU")
+    print("  [4] Qwen3-ASR            Chinese · Japanese · Korean · experimental")
     print("Cloud:")
-    print("  [5] REST API     OpenAI · Groq · Cohere · ElevenLabs · AssemblyAI · custom")
-    print("  [6] Realtime WS  OpenAI · Gemini · ElevenLabs · Deepgram · self-hosted")
+    print("  [5] REST API             OpenAI · Groq · Cohere · ElevenLabs · AssemblyAI · custom")
+    print("  [6] Realtime WS          OpenAI · Gemini · ElevenLabs · Deepgram · self-hosted")
     print()
 
     # Seed the default with the installed backend, else the configured one, so
