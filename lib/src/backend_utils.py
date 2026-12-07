@@ -199,6 +199,23 @@ def cohere_model_cached(model, hub_dir=None):
     snapshot = cohere_cache_dir(model, hub_dir) / 'snapshots' / COHERE_MODELS[model][1]
     return all((snapshot / name).is_file() for name in COHERE_REQUIRED_FILES)
 
+# English names for the languages Qwen3-ASR recognises, keyed by the ISO codes
+# used everywhere else in hyprwhspr. llama.cpp forwards a transcription's
+# `language` field by appending it to a natural-language prompt
+# ("Transcribe audio to text (language: %s)"), and Qwen's own vocabulary is
+# language *names* — it emits "language Japanese<asr_text>…" — so an ISO code
+# is a poor hint. Codes absent here fall through unmapped rather than guessing.
+LANGUAGE_NAMES = {
+    'ar': 'Arabic', 'cs': 'Czech', 'da': 'Danish', 'de': 'German', 'el': 'Greek',
+    'en': 'English', 'es': 'Spanish', 'fa': 'Persian', 'fi': 'Finnish',
+    'fil': 'Filipino', 'fr': 'French', 'hi': 'Hindi', 'hu': 'Hungarian',
+    'id': 'Indonesian', 'it': 'Italian', 'ja': 'Japanese', 'ko': 'Korean',
+    'mk': 'Macedonian', 'ms': 'Malay', 'nl': 'Dutch', 'pl': 'Polish',
+    'pt': 'Portuguese', 'ro': 'Romanian', 'ru': 'Russian', 'sv': 'Swedish',
+    'th': 'Thai', 'tr': 'Turkish', 'vi': 'Vietnamese', 'yue': 'Cantonese',
+    'zh': 'Chinese',
+}
+
 
 def language_name(language):
     """Map an ISO code to the English language name, or pass it through."""
