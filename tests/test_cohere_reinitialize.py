@@ -1,5 +1,7 @@
 import contextlib
 import io
+import os
+import tempfile
 import sys
 import threading
 import unittest
@@ -32,13 +34,17 @@ class FakeManager:
 
 
 class CohereCachedSnapshotTests(unittest.TestCase):
-    def test_snapshot_resolution_is_local_and_pinned(self):
-        hub = mock.MagicMock()
-        hub.snapshot_download.return_value = '/cached/cohere'
-        with mock.patch.dict(sys.modules, {'huggingface_hub': hub}):
-            self.assertEqual(_cached_model_path('2.0-nano'), '/cached/cohere')
+    def test_resolves_the_pinned_snapshot_without_the_hub(self):
         repo, revision = COHERE_MODELS['2.0-nano'][:2]
-        hub.snapshot_download.assert_called_once_with(repo, revision=revision, local_files_only=True)
+        with tempfile.TemporaryDirectory() as hub, \
+                mock.patch.dict(os.environ, {'HF_HUB_CACHE': hub}):
+            snapshot = Path(hub) / ('models--' + repo.replace('/', '--')) / 'snapshots' / revision
+            snapshot.mkdir(parents=True)
+            with self.assertRaises(FileNotFoundError):
+                _cached_model_path('2.0-nano')  # no weights yet
+            (snapshot / 'model.safetensors').touch()
+            with mock.patch.dict(sys.modules, {'huggingface_hub': None}):
+                self.assertEqual(_cached_model_path('2.0-nano'), str(snapshot))
 
 
 class ResolveCohereModelTests(unittest.TestCase):

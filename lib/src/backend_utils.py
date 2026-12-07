@@ -180,8 +180,19 @@ def resolve_cohere_model(setting, device_setting='auto', cuda_available=False, v
 def cohere_cache_dir(model, hub_dir=None):
     """Hugging Face cache directory of a Cohere model key."""
     from pathlib import Path
-    hub_dir = Path(hub_dir) if hub_dir else Path.home() / '.cache' / 'huggingface' / 'hub'
-    return hub_dir / ('models--' + COHERE_MODELS[model][0].replace('/', '--'))
+    if hub_dir is None:
+        try:
+            from .orukeet import hub_cache_dir
+        except ImportError:
+            from orukeet import hub_cache_dir
+        hub_dir = hub_cache_dir()
+    return Path(hub_dir) / ('models--' + COHERE_MODELS[model][0].replace('/', '--'))
+
+
+def cohere_model_cached(model, hub_dir=None):
+    """The pinned snapshot's weights finished downloading."""
+    snapshot = cohere_cache_dir(model, hub_dir) / 'snapshots' / COHERE_MODELS[model][1]
+    return (snapshot / 'model.safetensors').is_file()
 
 # English names for the languages Qwen3-ASR recognises, keyed by the ISO codes
 # used everywhere else in hyprwhspr. llama.cpp forwards a transcription's

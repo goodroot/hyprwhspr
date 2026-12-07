@@ -24,9 +24,11 @@ except ImportError:
 np = require_package('numpy')
 
 try:
-    from ..backend_utils import COHERE_LANGUAGES, COHERE_MODELS, release_memory, resolve_cohere_model
+    from ..backend_utils import (COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir, cohere_model_cached,
+                                 release_memory, resolve_cohere_model)
 except ImportError:
-    from backend_utils import COHERE_LANGUAGES, COHERE_MODELS, release_memory, resolve_cohere_model
+    from backend_utils import (COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir, cohere_model_cached,
+                               release_memory, resolve_cohere_model)
 
 from .base import TranscriptionBackend
 
@@ -35,12 +37,10 @@ SAMPLE_RATE = 16000
 
 
 def _cached_model_path(model):
-    from huggingface_hub import snapshot_download
-
-    repo, revision = COHERE_MODELS[model][:2]
-    # Some processor/tokenizer loaders drop local_files_only on nested calls.
-    # A filesystem path avoids Hub metadata requests even in those code paths.
-    return snapshot_download(repo, revision=revision, local_files_only=True)
+    # The Hub's own lookup rejects snapshots downloaded without the repo's extras.
+    if not cohere_model_cached(model):
+        raise FileNotFoundError(f'Cohere {COHERE_MODELS[model][2]} is not downloaded')
+    return str(cohere_cache_dir(model) / 'snapshots' / COHERE_MODELS[model][1])
 
 
 @contextlib.contextmanager
