@@ -350,6 +350,17 @@ class ModelIdleUnloadTests(unittest.TestCase):
         self.assertEqual(app._notify_user.call_args.args[1], 'Model already loaded')
         self.assertFalse(app._model_operation_active)
 
+    def test_failed_reload_marks_the_bar_before_a_retry_can_claim(self):
+        app = self._app()
+        app.whisper_manager.is_ready = lambda: False
+        app.whisper_manager.reload_model.side_effect = lambda: False
+        held = []
+        show = app._show_model_failed
+        app._show_model_failed = lambda failed: (held.append(app._recording_lock.locked()), show(failed))
+        app._handle_model_operation('reload')
+        self.assertEqual(held, [True])
+        self.assertTrue(self.failed.exists())
+
     def test_reload_clears_a_failed_startup_load(self):
         app = self._app()
         app.whisper_manager.is_ready = lambda: False     # the load at startup failed

@@ -310,6 +310,9 @@ class ControlMixin:
                         self._model_idle_unloaded = False
                         # A reload is also how a failed startup load is retried
                         self._set_backend_init_failed(False)
+                    else:
+                        # Before the claim drops, so a newer retry's success clears it last
+                        self._show_model_failed(True)
                 elif succeeded:
                     self._model_idle_unloaded = automatic
                 # Set under the lock: a newer wake's claim clears this event,
@@ -353,7 +356,6 @@ class ControlMixin:
                     self._notify_user("hyprwhspr", "Model ready", urgency="low",
                                       kind="result", slot="model")
             else:
-                self._show_model_failed(True)
                 self._report_model_load_failed(
                     "Model failed to load — check logs, then run: hyprwhspr model reload")
 
