@@ -190,8 +190,12 @@ def cohere_cache_dir(model, hub_dir=None):
     return Path(hub_dir) / ('models--' + COHERE_MODELS[model][0].replace('/', '--'))
 
 
-COHERE_REQUIRED_FILES = ('config.json', 'processor_config.json', 'tokenizer.json',
-                         'tokenizer_config.json', 'model.safetensors')
+# Every file the pinned download keeps; the processor reads most of them.
+COHERE_REQUIRED_FILES = ('config.json', 'generation_config.json', 'processor_config.json',
+                         'chat_template.jinja', 'special_tokens_map.json', 'tokenizer.json',
+                         'tokenizer_config.json', 'alignment_tokenizer/tokenizer.json',
+                         'alignment_tokenizer/tokenizer_config.json', 'fp8_scales.safetensors',
+                         'model.safetensors')
 
 
 def cohere_model_cached(model, hub_dir=None):

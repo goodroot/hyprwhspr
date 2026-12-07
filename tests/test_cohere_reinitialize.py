@@ -45,7 +45,12 @@ class CohereCachedSnapshotTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 _cached_model_path('2.0-nano')  # weights alone are not a usable model
             for name in COHERE_REQUIRED_FILES:
+                (snapshot / name).parent.mkdir(exist_ok=True)
                 (snapshot / name).touch()
+            (snapshot / 'chat_template.jinja').unlink()
+            with self.assertRaises(FileNotFoundError):
+                _cached_model_path('2.0-nano')  # the processor cannot transcribe without it
+            (snapshot / 'chat_template.jinja').touch()
             with mock.patch.dict(sys.modules, {'huggingface_hub': None}):
                 self.assertEqual(_cached_model_path('2.0-nano'), str(snapshot))
 

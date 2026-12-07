@@ -95,7 +95,8 @@ class NixCohereTests(unittest.TestCase):
             self.assertTrue(partial.exists())
             target = cache / 'snapshots' / revision
             target.mkdir(parents=True, exist_ok=True)
-            for name in (*COHERE_REQUIRED_FILES, 'model.safetensors'):
+            for name in COHERE_REQUIRED_FILES:
+                (target / name).parent.mkdir(exist_ok=True)
                 (target / name).touch()
             attempts.append(True)
 
