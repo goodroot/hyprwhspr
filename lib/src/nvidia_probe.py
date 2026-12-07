@@ -37,3 +37,19 @@ def responding_gpu_listing(
     if result.returncode != 0 or not GPU_LISTING.search(output):
         return None
     return output
+
+
+def gpu_memory_bytes(
+        runner: Callable = subprocess.run,
+        which: Callable[[str], Optional[str]] = shutil.which) -> int:
+    """Total memory of GPU 0 in bytes; 0 when no NVIDIA GPU responds."""
+    if responding_gpu_listing(runner=runner, which=which) is None:
+        return 0
+    try:
+        result = runner(
+            ["nvidia-smi", "-i", "0", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True, check=False, timeout=2, text=True,
+        )
+        return int(float((result.stdout or "").split()[0])) * 1024 ** 2  # reported in MiB
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return 0

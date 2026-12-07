@@ -140,19 +140,22 @@ class CohereAndModelCommandTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in download.call_args_list], ['2.0-nano', '2.0'])
         self.assertEqual(set_state.call_count, 2)
 
-    def test_auto_install_model_follows_the_venv_gpu_probe(self):
+    def test_auto_install_model_follows_the_gpu(self):
+        settings = {}
         config = mock.Mock()
-        config.get_setting.side_effect = lambda key, default=None: default
-        for stdout, expected in (('0 0\n', '2.0-nano'), ('1 4294967296\n', '2.0-nano'),
-                                 ('1 12884901888\n', '2.0')):
-            with self.subTest(stdout=stdout), mock.patch.object(
-                    backend_installer.subprocess, 'run',
-                    return_value=types.SimpleNamespace(stdout=stdout)):
-                self.assertEqual(backend_installer.resolve_cohere_install_model(config), expected)
-        with mock.patch.object(backend_installer.subprocess, 'run', side_effect=OSError) as run:
-            self.assertEqual(backend_installer.resolve_cohere_install_model(config), '2.0-nano')
-            self.assertEqual(backend_installer.resolve_cohere_install_model(config, '2.0'), '2.0')
-        self.assertEqual(run.call_count, 1)  # explicit models never probe
+        config.get_setting.side_effect = lambda key, default=None: settings.get(key, default)
+        for vram, expected, reason in ((0, '2.0-nano', 'no NVIDIA GPU'),
+                                       (4 * 2**30, '2.0-nano', '4 GB NVIDIA GPU'),
+                                       (16 * 2**30, '2.0', '16 GB NVIDIA GPU')):
+            with self.subTest(vram=vram), mock.patch.object(
+                    backend_installer, 'gpu_memory_bytes', return_value=vram):
+                self.assertEqual(backend_installer.choose_cohere_model(config), (expected, reason))
+        with mock.patch.object(backend_installer, 'gpu_memory_bytes', return_value=16 * 2**30) as probe:
+            self.assertEqual(backend_installer.choose_cohere_model(config, '2.0-nano'), ('2.0-nano', ''))
+            settings['cohere_transcribe_device'] = 'cpu'
+            self.assertEqual(backend_installer.choose_cohere_model(config),
+                             ('2.0-nano', 'CPU set in config'))
+        probe.assert_not_called()  # explicit models and forced CPU never probe
 
     def test_model_status_absence_is_still_command_success(self):
         config = mock.Mock()

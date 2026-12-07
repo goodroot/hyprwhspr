@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import types
 from pathlib import Path
 from typing import Optional
 
@@ -38,9 +39,11 @@ except ImportError:
                                LOCAL_INSTALL_BACKENDS, normalize_backend)
 
 try:
-    from ..backend_installer import install_backend, VENV_DIR, dependencies_changed_since_setup
+    from ..backend_installer import (install_backend, VENV_DIR, choose_cohere_model,
+                                     dependencies_changed_since_setup)
 except ImportError:
-    from backend_installer import install_backend, VENV_DIR, dependencies_changed_since_setup
+    from backend_installer import (install_backend, VENV_DIR, choose_cohere_model,
+                                   dependencies_changed_since_setup)
 
 try:
     from ..qwen3_asr_runtime import DEFAULT_MODEL as DEFAULT_QWEN_MODEL
@@ -280,28 +283,36 @@ def _prompt_parakeet_selection(existing_cfg, current_backend):
 
 
 _COHERE_OPTIONS = (
-    ('auto', 'Auto        Nano on CPU, 2.0 on GPU'),
     ('2.0-nano', f"2.0 Nano    {COHERE_MODELS['2.0-nano'][3]} · fast"),
     ('2.0', f"2.0         {COHERE_MODELS['2.0'][3]} · most accurate"),
 )
 
 
+def _cohere_auto_pick(cfg):
+    """(model, reason) that auto resolves to on this machine."""
+    settings = types.SimpleNamespace(get_setting=lambda key, default=None: (cfg or {}).get(key, default))
+    return choose_cohere_model(settings, 'auto')
+
+
 def _prompt_cohere_selection(existing_cfg):
     """Cohere model menu. Returns (backend, model setting)."""
     current = _configured_model('cohere-transcribe', existing_cfg)
-    keys = [key for key, _ in _COHERE_OPTIONS]
-    for i, (_, label) in enumerate(_COHERE_OPTIONS, 1):
+    pick, reason = _cohere_auto_pick(existing_cfg)
+    options = (('auto', f"Auto        {COHERE_MODELS[pick][2]} here · {reason}"),) + _COHERE_OPTIONS
+    keys = [key for key, _ in options]
+    for i, (_, label) in enumerate(options, 1):
         print(f"  [{i}] {label}")
     choice = Prompt.ask("Select Cohere model", choices=[str(i) for i in range(1, len(keys) + 1)],
                         default=_choice_default(current, keys, '1'))
     return 'cohere-transcribe', keys[int(choice) - 1]
 
 
-def _cohere_summary(setting):
+def _cohere_summary(setting, cfg=None):
     if setting in COHERE_MODELS:
         _, _, label, size = COHERE_MODELS[setting]
         return f"Cohere {label} ({size})"
-    return "Cohere auto · Nano on CPU, 2.0 on GPU"
+    pick, reason = _cohere_auto_pick(cfg)
+    return f"Cohere auto · {COHERE_MODELS[pick][2]} · {reason}"
 
 
 def _configured_model(backend, cfg):
@@ -342,7 +353,7 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
     print("\nLocal:")
     print("  [1] NVIDIA Parakeet V3   fast · CPU/GPU · 25 European languages")
     print("  [2] OpenAI Whisper       99 languages · translation")
-    print("  [3] Cohere Transcribe-2  14 languages · CPU/GPU")
+    print("  [3] Cohere Transcribe-2  14 languages · CPU/NVIDIA")
     print("  [4] Qwen3-ASR            Chinese · Japanese · Korean · experimental")
     print("Cloud:")
     print("  [5] REST API             OpenAI · Groq · Cohere · ElevenLabs · AssemblyAI · custom")
@@ -1459,7 +1470,7 @@ def setup_command(python_path: Optional[str] = None):
     elif backend_normalized == 'onnx-asr':
         print(f"Model: {onnx_selection[0]}")
     elif backend_normalized == 'cohere-transcribe':
-        print(f"Model: {_cohere_summary(cohere_model or _configured_model(backend_normalized, existing_cfg))}")
+        print(f"Model: {_cohere_summary(cohere_model or _configured_model(backend_normalized, existing_cfg), existing_cfg)}")
     elif backend_normalized == 'parakeet-cpp':
         print('Model: Parakeet TDT v3 Q8_0 (experimental)')
     elif backend_normalized == 'qwen3-asr':

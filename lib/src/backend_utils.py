@@ -237,7 +237,7 @@ BACKEND_DISPLAY_NAMES = {
     'parakeet-cpp': 'Parakeet.cpp (experimental, CPU/Vulkan)',
     'pywhispercpp': 'Local (pywhispercpp)',
     'onnx-asr': 'Parakeet TDT V3 (onnx-asr, CPU/GPU)',
-    'cohere-transcribe': 'Cohere Transcribe 2.0 (transformers, CPU/GPU)',
+    'cohere-transcribe': 'Cohere Transcribe 2.0 (transformers, CPU/NVIDIA)',
     'rest-api': 'REST API',
     'realtime-ws': 'Realtime WebSocket',
     'cpu': 'Whisper CPU (pywhispercpp)',

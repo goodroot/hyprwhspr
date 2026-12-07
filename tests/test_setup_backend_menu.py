@@ -47,6 +47,7 @@ class BackendMenuTests(unittest.TestCase):
              patch.object(setup, 'Confirm', types.SimpleNamespace(ask=confirm_ask)), \
              patch.object(backend_installer, 'detect_gpu_type', return_value='nvidia'), \
              patch.object(setup, 'dependencies_changed_since_setup', return_value=stale), \
+             patch.object(setup, 'choose_cohere_model', return_value=('2.0', '16 GB NVIDIA GPU')), \
              contextlib.redirect_stdout(io.StringIO()):
             return setup._prompt_backend_selection(settings), asked
 
@@ -99,10 +100,22 @@ class BackendMenuTests(unittest.TestCase):
         self.assertNotIn('Reinstall backend?', [prompt for prompt, _ in asked])
 
 
+    def test_auto_entry_names_its_pick_and_why(self):
+        out = io.StringIO()
+        with patch.object(setup, 'choose_cohere_model', return_value=('2.0-nano', 'no NVIDIA GPU')), \
+             patch.object(setup, 'Prompt', types.SimpleNamespace(ask=lambda *a, **k: '1')), \
+             contextlib.redirect_stdout(out):
+            self.assertEqual(setup._prompt_cohere_selection({}), ('cohere-transcribe', 'auto'))
+        self.assertIn('[1] Auto        Transcribe 2.0 Nano here · no NVIDIA GPU', out.getvalue())
+
+
 class SummaryTests(unittest.TestCase):
     def test_cohere_summary_names_the_model(self):
         self.assertEqual(setup._cohere_summary('2.0-nano'), 'Cohere Transcribe 2.0 Nano (~0.9 GB)')
-        self.assertIn('Nano on CPU', setup._cohere_summary('auto'))
+        with patch.object(setup, 'choose_cohere_model', return_value=('2.0', '16 GB NVIDIA GPU')) as choose:
+            self.assertEqual(setup._cohere_summary('auto', {'cohere_transcribe_device': 'auto'}),
+                             'Cohere auto · Transcribe 2.0 · 16 GB NVIDIA GPU')
+        self.assertEqual(choose.call_args.args[0].get_setting('cohere_transcribe_device'), 'auto')
 
 
 if __name__ == '__main__':

@@ -48,9 +48,9 @@ except ImportError:
                                resolve_cohere_model, vulkaninfo_has_hardware_gpu)
 
 try:
-    from .nvidia_probe import responding_gpu_listing
+    from .nvidia_probe import gpu_memory_bytes, responding_gpu_listing
 except ImportError:
-    from nvidia_probe import responding_gpu_listing
+    from nvidia_probe import gpu_memory_bytes, responding_gpu_listing
 
 try:
     from . import visualizer_runtime
@@ -2854,15 +2854,8 @@ except BaseException:
     raise
 '''
 
-_COHERE_GPU_PROBE = (
-    "import torch\n"
-    "c = torch.cuda.is_available()\n"
-    "print(int(c), torch.cuda.get_device_properties(0).total_memory if c else 0)\n"
-)
-
-
-def resolve_cohere_install_model(config=None, setting=None) -> str:
-    """The model the service will load; auto asks the venv's torch about the GPU."""
+def choose_cohere_model(config=None, setting=None):
+    """The model the service will load, and why auto picked it."""
     if config is None:
         try:
             from .config_manager import ConfigManager
@@ -2871,16 +2864,19 @@ def resolve_cohere_install_model(config=None, setting=None) -> str:
         config = ConfigManager()
     setting = setting or config.get_setting('cohere_transcribe_model', 'auto')
     device = config.get_setting('cohere_transcribe_device', 'auto')
-    cuda, vram = False, 0
-    if setting not in COHERE_MODELS and device != 'cpu':
-        try:
-            probe = subprocess.run([str(VENV_DIR / 'bin' / 'python'), '-c', _COHERE_GPU_PROBE],
-                                   capture_output=True, text=True, timeout=120, check=True)
-            flag, total = probe.stdout.split()[-2:]
-            cuda, vram = flag == '1', int(total)
-        except Exception:
-            pass
-    return resolve_cohere_model(setting, device, cuda, vram)
+    if setting in COHERE_MODELS:
+        return setting, ''
+    if device == 'cpu':
+        return resolve_cohere_model(setting, device), 'CPU set in config'
+    vram = gpu_memory_bytes()
+    model = resolve_cohere_model(setting, device, vram > 0, vram)
+    if not vram:
+        return model, 'no NVIDIA GPU'
+    return model, f'{round(vram / 1024 ** 3)} GB NVIDIA GPU'
+
+
+def resolve_cohere_install_model(config=None, setting=None) -> str:
+    return choose_cohere_model(config, setting)[0]
 
 
 def download_cohere_transcribe_model(model: str) -> Tuple[bool, Optional[str]]:

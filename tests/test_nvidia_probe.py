@@ -42,5 +42,27 @@ class NvidiaProbeTests(unittest.TestCase):
             which=lambda _name: 'nvidia-smi'))
 
 
+class GpuMemoryTests(unittest.TestCase):
+    @staticmethod
+    def _runner(memory, memory_code=0):
+        def run(command, **_kwargs):
+            if command == ['lspci']:
+                return subprocess.CompletedProcess(command, 0, 'NVIDIA', '')
+            if '-L' in command:
+                return subprocess.CompletedProcess(command, 0, 'GPU 0: NVIDIA RTX', '')
+            return subprocess.CompletedProcess(command, memory_code, memory, '')
+        return run
+
+    def test_reports_gpu_zero_memory_in_bytes(self):
+        self.assertEqual(nvidia_probe.gpu_memory_bytes(
+            self._runner('16376\n8192\n'), which=lambda _name: 'nvidia-smi'), 16376 * 1024 ** 2)
+
+    def test_garbage_or_no_gpu_reads_as_zero(self):
+        self.assertEqual(nvidia_probe.gpu_memory_bytes(
+            self._runner('[N/A]\n'), which=lambda _name: 'nvidia-smi'), 0)
+        self.assertEqual(nvidia_probe.gpu_memory_bytes(
+            self._runner('16376'), which=lambda _name: None), 0)
+
+
 if __name__ == '__main__':
     unittest.main()
