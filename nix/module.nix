@@ -16,7 +16,7 @@ in {
       example = [ "qwen3-asr" ];
       description = ''
         Optional transcription backends to add to the package.
-        Whisper.cpp CPU is always included. Your config.json is not changed.
+        Cohere Transcribe and Whisper.cpp CPU are always included. Your config.json is not changed.
       '';
     };
     package = lib.mkOption {

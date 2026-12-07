@@ -2880,10 +2880,16 @@ def resolve_cohere_install_model(config=None, setting=None) -> str:
 
 
 def download_cohere_transcribe_model(model: str) -> Tuple[bool, Optional[str]]:
-    """Download pinned Cohere weights through the managed venv without a fixed timeout."""
-    venv_python = VENV_DIR / 'bin' / 'python'
-    if not venv_python.exists():
-        return False, f'Cohere Transcribe venv not found at {venv_python}'
+    """Download pinned weights through the installation's Python environment."""
+    try:
+        from .installation import is_nix_install, NIX_REPAIR_HINT
+    except ImportError:
+        from installation import is_nix_install, NIX_REPAIR_HINT
+    nix = is_nix_install()
+    environment = os.environ.get('HYPRWHSPR_BACKEND_ENV') if nix else None
+    venv_python = Path(environment) / 'bin' / 'python' if environment else VENV_DIR / 'bin' / 'python'
+    if (nix and not environment) or not venv_python.exists():
+        return False, NIX_REPAIR_HINT if nix else f'Cohere Transcribe venv not found at {venv_python}'
     repo, revision = COHERE_MODELS[model][:2]
     env = {**os.environ, 'PYTHONUNBUFFERED': '1',
            'HYPRWHSPR_COHERE_REPO': repo, 'HYPRWHSPR_COHERE_REVISION': revision,
@@ -2906,6 +2912,8 @@ def download_cohere_transcribe_model(model: str) -> Tuple[bool, Optional[str]]:
         except OSError:
             detail = str(exc)
         detail = detail or str(exc)
+        if nix and ('ModuleNotFoundError' in detail or 'ImportError' in detail):
+            detail += '\n' + NIX_REPAIR_HINT
         return False, f'Cohere Transcribe model download failed:\n{detail}'
     finally:
         try:

@@ -1,0 +1,42 @@
+{
+  "huggingface-hub": {
+    "version": "2.4.0",
+    "url": "https://files.pythonhosted.org/packages/d4/55/ff47f1b082ecf5f43f4bc1e3b932d68eead171dabbbd1a92666c686301d7/huggingface_hub-2.4.0-py3-none-any.whl",
+    "hash": "sha256-Quz9k+3ke90zPa679moy17/i4YdSdU/k0tT5igF52AE="
+  },
+  "tokenizers": {
+    "version": "0.23.1",
+    "url": "https://files.pythonhosted.org/packages/0d/d5/1353e5f677ec27c2494fb6a6725e82d56c985f53e90ec511369e7e4f02c6/tokenizers-0.23.1-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "hash": "sha256-UHW0BQBkFeoUipktCTaZxm6wGVK/WfTVcnCJqYvaRaQ="
+  },
+  "click": {
+    "version": "8.4.2",
+    "url": "https://files.pythonhosted.org/packages/fb/e2/79c688af8b210d232694e31e59da9f6ec747bae31c3f5946e4e9b98860d5/click-8.4.2-py3-none-any.whl",
+    "hash": "sha256-5vn2YTbIFnRbnWWBfakdYdlX+xbgLk3NBVJVPFoZe3Y="
+  },
+  "httpx2": {
+    "version": "2.0.0",
+    "url": "https://files.pythonhosted.org/packages/e9/25/66215a750faeb79b698286c0d0b94894482cfae10371ae4968ef6e165a28/httpx2-2.0.0-py3-none-any.whl",
+    "hash": "sha256-37WuJF85hWgSlqAART8eX//uMi61Mf6rza8VV62Xi2o="
+  },
+  "httpcore2": {
+    "version": "2.0.0",
+    "url": "https://files.pythonhosted.org/packages/ae/67/784fd58a5b4dbe8b2aee0cafc6959cb8b53c1b7e9d6e4281f8a4c6935c10/httpcore2-2.0.0-py3-none-any.whl",
+    "hash": "sha256-S9eGdcSO2v1SLFIkoY46X25x2+lac0lxd9QyByp7a0M="
+  },
+  "hf-xet": {
+    "version": "1.6.0",
+    "url": "https://files.pythonhosted.org/packages/67/4e/a28359bf1c1ecf11eba22123168c138698f7cb576ac678f5a2e16cd5da08/hf_xet-1.6.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "hash": "sha256-1iZxuxMIec7w7kyevkehSvbGbsU+bYTcFZNuX/36yC8="
+  },
+  "safetensors": {
+    "version": "0.8.0",
+    "url": "https://files.pythonhosted.org/packages/28/50/f203ff3a3ddfe19308efc83c5a3a29ed02bf786732ec35e68bf9162f3365/safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "hash": "sha256-/W8/k8mgp8wniO5j+3YzU9S9LomwdRvHj8992gC+p3Q="
+  },
+  "kernels": {
+    "version": "0.19.1",
+    "url": "https://files.pythonhosted.org/packages/82/5d/cbe427ef1ad8f174a154b69e0200007d09ac3e324b3077fa073398ec9ead/kernels-0.19.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+    "hash": "sha256-CxAGvE7Ne1qx9FjfgTfwk+MurxCF/OqSnAokHzr/k+s="
+  }
+}

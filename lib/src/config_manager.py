@@ -346,6 +346,16 @@ class ConfigManager:
             else:
                 if self.verbose:
                     print("No existing configuration found, using defaults")
+                # Nix's starting selection applies only to a missing file. Sparse
+                # existing configs must continue to resolve through shared defaults.
+                try:
+                    from .installation import is_nix_install, nix_backends
+                except ImportError:
+                    from installation import is_nix_install, nix_backends
+                if is_nix_install() and 'cohere-transcribe' in nix_backends():
+                    self.config.update(transcription_backend='cohere-transcribe',
+                                       cohere_transcribe_model='2.0-nano',
+                                       cohere_transcribe_device='cpu')
                 # Save default configuration
                 self.save_config()
                 

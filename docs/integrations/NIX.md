@@ -3,7 +3,8 @@
 Nix support is **beta**. We'd appreciate [issue reports](https://github.com/goodroot/hyprwhspr/issues)
 with your NixOS/distro version, compositor, and steps to reproduce.
 
-The flake provides an `x86_64-linux` package with Whisper.cpp **CPU transcription**,
+The flake provides an `x86_64-linux` package with **Cohere Transcribe 2.0 Nano on CPU**
+as the starting model for new configurations, plus Whisper.cpp CPU,
 desktop integration tools, and the GTK4 mic OSD. Qwen3-ASR is
 [optional](#optional-qwen3-asr). Other backends, ARM packages, and a Home Manager
 module are not included in this version.
@@ -69,24 +70,42 @@ service: hyprwhspr manages its own private ydotoold process.
 
 ## First run
 
-Create and edit your user configuration, then download a CPU-sized model:
+Create and edit your user configuration, then explicitly download its selected model:
 
 ```bash
 hyprwhspr config init
 hyprwhspr config edit
-hyprwhspr model download base
+hyprwhspr model download
 ```
 
-Set `EDITOR` if your editor is not `nano`. New configurations already default to
-the compatible `pywhispercpp` backend and `base` model. For an existing configuration,
-set these fields while preserving your other settings:
+Set `EDITOR` if your editor is not `nano`. Only a missing configuration gets the
+new starting selection: `cohere-transcribe`, `2.0-nano`, and `cpu`. Existing
+configurations are preserved, including sparse files that still resolve to
+Whisper.cpp. Updating the package does not migrate your selection.
+
+Nano downloads about 0.9 GB; on CPU, allow roughly **1.8 GB of RAM for weights
+plus inference overhead**. Before first use, run `hyprwhspr model download`;
+no weights are downloaded during builds, host setup, or service activation.
+Interrupted downloads resume using the Hugging Face cache.
+
+To explicitly migrate an existing configuration, edit these fields while
+preserving your other settings, then run `hyprwhspr model download` and restart
+the service:
 
 ```json
 {
-  "transcription_backend": "cpu",
-  "model": "base"
+  "transcription_backend": "cohere-transcribe",
+  "cohere_transcribe_model": "2.0-nano",
+  "cohere_transcribe_device": "cpu"
 }
 ```
+
+Full Cohere 2.0 is an explicit CPU choice: set `cohere_transcribe_model` to
+`"2.0"` and download again. It needs roughly **8.6 GB of RAM for weights plus
+inference overhead** (~4.3 GB download). The packaged PyTorch has no CUDA support.
+For Whisper.cpp, set `transcription_backend` to `"cpu"` or `"pywhispercpp"` and
+`model` to `"base"`, then run `hyprwhspr model download`. Downloading another model
+by name does not change your configured selection.
 
 Start the NixOS user service after configuration and model download:
 
@@ -115,11 +134,17 @@ keybinding, add `exec, hyprwhspr-tray record` to your configuration.
 Configuration stays in `$XDG_CONFIG_HOME/hyprwhspr` (normally
 `~/.config/hyprwhspr`). Whisper models stay in
 `$XDG_DATA_HOME/pywhispercpp/models` (normally `~/.local/share/pywhispercpp/models`).
-Models, credentials, and user settings are never placed in the Nix store.
+Cohere weights use the Hugging Face cache (`HF_HUB_CACHE`, otherwise
+`$HF_HOME/hub`, normally `~/.cache/huggingface/hub`). Models, credentials, and
+user settings are never placed in the Nix store. Downloads reuse the packaged
+Python environment; there is no separate Cohere venv. Missing weights call for
+`hyprwhspr model download`; missing or outdated dependencies call for rebuilding
+the Nix package.
 
 ## Optional qwen3-asr
 
-The default package is Whisper.cpp CPU only. Add Qwen3-ASR with the module:
+Both standard and Qwen-enabled packages include Cohere and Whisper.cpp CPU.
+Add Qwen3-ASR with the module:
 
 ```nix
 services.hyprwhspr.extraBackends = [ "qwen3-asr" ];
@@ -163,11 +188,14 @@ automatically remove your previous installation or rewrite backend settings.
 ## Development checks
 
 ```bash
-nix flake check
-nix build --no-link
+nix flake check --no-update-lock-file
+nix build --no-update-lock-file --no-link
+nix build .#hyprwhspr-qwen --no-update-lock-file --no-link
 ```
 
-These checks build the native CPU extension, verify packaged dependencies and OSD
+These checks build the native CPU extension, import the Cohere V2 model and
+processor, verify CPU-only PyTorch and new configuration values, exercise model
+listing/status without weights, verify packaged dependencies and OSD
 library discovery, exercise configuration commands without a user venv, and
 validate the NixOS service and permissions. They do not download models, capture
 audio, or start a desktop service. Live transcription, paste, and OSD behavior

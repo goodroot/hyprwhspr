@@ -11,17 +11,20 @@ let
       throw "Unknown hyprwhspr extraBackends: ${toString unknown}. Known: ${toString (builtins.attrNames backends)}."
     else lib.getAttrs extraBackends backends;
   specs = map (name: selected.${name}) extraBackends;
-  backendNames = [ "cpu" "pywhispercpp" ] ++ extraBackends;
+  backendNames = [ "cpu" "pywhispercpp" "cohere-transcribe" ] ++ extraBackends;
   wrapperBackendArgs =
     [ "--set" "HYPRWHSPR_NIX_BACKENDS" (lib.concatStringsSep "," backendNames) ]
     ++ lib.concatMap (spec: spec.wrapperArgs) specs;
   manifests = map (name: ../. + "/${name}") (builtins.filter
     (name: lib.hasPrefix "requirements" name && lib.hasSuffix ".txt" name)
     (builtins.attrNames (builtins.readDir ../.)));
-  pywhispercpp = callPackage ./pywhispercpp.nix { python3Packages = python313.pkgs; };
-  python = python313.withPackages (ps: (with ps; [
+  coherePython = callPackage ./cohere-python.nix { inherit python313; };
+  pywhispercpp = callPackage ./pywhispercpp.nix { python3Packages = coherePython.pkgs; };
+  python = coherePython.withPackages (ps: (with ps; [
     sounddevice numpy soxr soundfile evdev pyperclip pyudev pulsectl rich
     jsonschema dbus-python pygobject3 pycairo pywhispercpp
+    torch transformers huggingface-hub sentencepiece protobuf
+    scikit-learn pandas scipy numba librosa
   ]) ++ lib.concatMap (spec: spec.python ps) specs);
   # Fallbacks only: they must match the host's running systemd and audio server.
   hostTools = lib.makeBinPath [ systemd pulseaudio ];
@@ -76,7 +79,7 @@ in stdenvNoCC.mkDerivation {
     backendRuntimes = lib.mapAttrs (_: spec: spec.runtime) selected;
   };
   meta = {
-    description = "Linux desktop speech-to-text with Whisper.cpp CPU transcription"
+    description = "Linux desktop speech-to-text with Cohere Transcribe Nano and Whisper.cpp CPU transcription"
       + lib.concatMapStrings (spec: " and ${spec.description}") specs
       + " (Nix beta)";
     homepage = "https://github.com/goodroot/hyprwhspr";

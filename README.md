@@ -99,7 +99,7 @@ cd hyprwhspr
 #### Nix and NixOS (beta)
 
 Use the [Nix flake and NixOS module](docs/integrations/NIX.md) for x86_64 Linux
-with Whisper.cpp CPU transcription. 
+with Cohere Transcribe 2.0 Nano on CPU for new configurations, plus Whisper.cpp CPU.
 
 ### Setup
 
@@ -114,7 +114,9 @@ hyprwhspr setup
 hyprwhspr setup auto
 ```
 
-`hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. See [Cohere Transcribe](docs/backends/COHERE_TRANSCRIBE.md) for model and memory details. Nix uses its packaged Whisper.cpp CPU runtime.
+`hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. See [Cohere Transcribe](docs/backends/COHERE_TRANSCRIBE.md) for model and memory details.
+
+Nix starts new configurations with Nano on CPU. Run `hyprwhspr config init` then `hyprwhspr model download` before first use (~0.9 GB download; ~1.8 GB CPU RAM for weights plus inference overhead). Existing configurations are preserved; explicitly edit the backend, model, and device to migrate. See [Nix setup](docs/integrations/NIX.md#first-run) for migration and the explicit full 2.0 CPU option.
 
 ### First use
 

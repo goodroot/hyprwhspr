@@ -15,7 +15,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
@@ -42,7 +42,7 @@ jobs:
         run: |
           ulimit -s 8192
           nix build .#hyprwhspr-qwen --no-update-lock-file --print-build-logs --no-link
-          test "$(nix eval --json .#hyprwhspr-qwen.nixBackends --no-update-lock-file)" = '["cpu","pywhispercpp","qwen3-asr"]'
+          test "$(nix eval --json .#hyprwhspr-qwen.nixBackends --no-update-lock-file)" = '["cpu","pywhispercpp","cohere-transcribe","qwen3-asr"]'
           runtime=$(nix eval --raw '.#hyprwhspr-qwen.backendRuntimes.qwen3-asr' --no-update-lock-file)
           test -x "$runtime/cpu/bin/llama-server"
           test -x "$runtime/vulkan/bin/llama-server"

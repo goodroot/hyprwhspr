@@ -19,6 +19,12 @@ let
     import shutil
     from pathlib import Path
     import _pywhispercpp
+    import torch
+    from transformers import CohereAsrV2ForConditionalGeneration, CohereAsrV2Processor
+    assert torch.version.cuda is None
+    assert not torch.backends.cuda.is_built()
+    from huggingface_hub import hf_hub_download
+    from tokenizers import Tokenizer
     import sounddevice, soundfile, soxr, evdev, pyudev, pulsectl, dbus, cairo
     import gi
     for command in ('pactl', 'paplay', 'arecord', 'awk', 'grep', 'sed'):
@@ -43,6 +49,7 @@ in {
   smoke = pkgs.runCommand "hyprwhspr-smoke" {
     nativeBuildInputs = [ package ];
   } ''
+    export HF_HUB_OFFLINE=1
     export XDG_CONFIG_HOME="$TMPDIR/config"
     export XDG_DATA_HOME="$TMPDIR/data"
     export XDG_CACHE_HOME="$TMPDIR/cache"
@@ -54,6 +61,14 @@ in {
     command -v hyprwhspr-tray
     hyprwhspr config init
     hyprwhspr config show
+    ${package.python}/bin/python -c 'import json, os
+    from pathlib import Path
+    config = json.loads((Path(os.environ["XDG_CONFIG_HOME"]) / "hyprwhspr/config.json").read_text())
+    assert config["transcription_backend"] == "cohere-transcribe"
+    assert config["cohere_transcribe_model"] == "2.0-nano"
+    assert config["cohere_transcribe_device"] == "cpu"'
+    hyprwhspr model list
+    hyprwhspr model status
     test -f "$XDG_CONFIG_HOME/hyprwhspr/config.json"
     test ! -e "$XDG_DATA_HOME/hyprwhspr/venv"
     if hyprwhspr setup > "$TMPDIR/setup-output" 2>&1; then
@@ -94,7 +109,9 @@ in {
     PATH="$TEST_HOST_BIN" ${package}/bin/hyprwhspr config edit
     touch "$out"
   '';
-  module = assert service.unitConfig.ConditionUser == [ "|alice" ];
+  module = assert package.nixBackends == [ "cpu" "pywhispercpp" "cohere-transcribe" ];
+    assert enabled.services.hyprwhspr.package.nixBackends == package.nixBackends;
+    assert service.unitConfig.ConditionUser == [ "|alice" ];
     assert service.unitConfig.ConditionPathExists == "%E/hyprwhspr/config.json";
     assert service.serviceConfig.ExecStart == "${package}/bin/hyprwhspr";
     assert pkgs.lib.hasInfix "/run/current-system/sw/bin" service.environment.PATH;

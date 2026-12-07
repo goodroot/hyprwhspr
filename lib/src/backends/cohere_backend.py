@@ -21,6 +21,11 @@ try:
 except ImportError:
     from dependencies import require_package
 
+try:
+    from ..installation import repair_hint
+except ImportError:
+    from installation import repair_hint
+
 np = require_package('numpy')
 
 try:
@@ -131,8 +136,8 @@ class CohereBackend(TranscriptionBackend):
 
         self.model_load_error = None
         if not hasattr(transformers, 'CohereAsrV2ForConditionalGeneration'):
-            self.model_load_error = NEEDS_SETUP  # venv predates Transcribe 2
-            raise RuntimeError(f'transformers {transformers.__version__} predates Transcribe 2. Run: hyprwhspr setup')
+            self.model_load_error = repair_hint(NEEDS_SETUP)
+            raise RuntimeError(f'transformers {transformers.__version__} predates Transcribe 2. {self.model_load_error}')
 
         device, dtype = self._device(torch)
         model, path = self._pick_model(torch, device)
@@ -152,7 +157,8 @@ class CohereBackend(TranscriptionBackend):
             import torch  # noqa: F401
             import transformers  # noqa: F401
         except ImportError:
-            log('ERROR: cohere-transcribe dependencies not installed. Run: hyprwhspr setup and select cohere-transcribe')
+            self.model_load_error = repair_hint('Run: hyprwhspr setup and select cohere-transcribe')
+            log(f'ERROR: cohere-transcribe dependencies not installed. {self.model_load_error}')
             return False
 
         try:

@@ -441,11 +441,6 @@ def download_cohere_transcribe_model(explicit_model=None, config=None):
     if explicit_model and explicit_model != 'auto' and explicit_model not in COHERE_MODELS:
         log_error(f"Unknown Cohere model: {explicit_model}. Choose: auto, {', '.join(COHERE_MODELS)}")
         return False
-    venv_python = VENV_DIR / 'bin' / 'python'
-    if not venv_python.exists():
-        log_error("Cohere Transcribe venv not found. Run: hyprwhspr setup")
-        return False
-
     model = explicit_model if explicit_model in COHERE_MODELS else resolve_cohere_install_model(config, explicit_model)
     _, _, label, size = COHERE_MODELS[model]
     log_info(f"Downloading Cohere {label} ({size})...")

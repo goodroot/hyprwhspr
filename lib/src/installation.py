@@ -107,7 +107,7 @@ def nix_command_error(args):
     command = args.command
     if command == 'setup':
         return ('Nix manages installation. Run hyprwhspr config init, '
-                'hyprwhspr config edit, and hyprwhspr model download base. '
+                'hyprwhspr config edit, and hyprwhspr model download (uses your configured model). '
                 'Configure the service and input permissions through the NixOS module, '
                 'or run hyprwhspr systemd install on other distributions.')
     if command in ('update', 'uninstall', 'backend') or (

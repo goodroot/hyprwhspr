@@ -23,7 +23,9 @@ See [memory requirements](MEMORY.md) before choosing a model. Whisper also offer
 
 Cloud or your own server: [REST API](REST_API.md) and [Realtime WebSocket](REALTIME_WEBSOCKET.md). Speed and accuracy follow the provider.
 
-`hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. AMD/Intel systems use Nano on CPU; choose a Vulkan backend explicitly for GPU acceleration. Nix keeps its packaged Whisper.cpp CPU default.
+`hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. AMD/Intel systems use Nano on CPU; choose a Vulkan backend explicitly for GPU acceleration.
+
+Nix starts new configurations with Nano on CPU. Run `hyprwhspr config init` then `hyprwhspr model download` before first use (~0.9 GB download; ~1.8 GB CPU RAM for weights plus inference overhead). Existing configurations are preserved; explicitly edit the backend, model, and device to migrate. See [Nix setup](../integrations/NIX.md#first-run) for migration and the explicit full 2.0 CPU option.
 
 ## Model commands
 
