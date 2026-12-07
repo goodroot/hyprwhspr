@@ -421,7 +421,7 @@ def list_cohere_transcribe_models(config=None):
         marker = "  (selected)" if model == setting else ""
         print(f"  - {model:<9} {label}  {size}{marker}")
     marker = "  (selected)" if setting not in COHERE_MODELS else ""
-    print(f"  - {'auto':<9} Nano on CPU, 2.0 on GPU{marker}")
+    print(f"  - {'auto':<9} 2.0 on NVIDIA with 6 GB or more, else Nano{marker}")
     print()
     print("Storage: ~/.cache/huggingface/hub/")
     print("Precision: bfloat16 on GPU, float32 on CPU")
@@ -438,15 +438,15 @@ def ensure_cohere_model(setting=None, config=None):
 
 def download_cohere_transcribe_model(explicit_model=None, config=None):
     """Download (or resume) the selected Cohere Transcribe model."""
-    if explicit_model and explicit_model not in COHERE_MODELS:
-        log_error(f"Unknown Cohere model: {explicit_model}. Choose: {', '.join(COHERE_MODELS)}")
+    if explicit_model and explicit_model != 'auto' and explicit_model not in COHERE_MODELS:
+        log_error(f"Unknown Cohere model: {explicit_model}. Choose: auto, {', '.join(COHERE_MODELS)}")
         return False
     venv_python = VENV_DIR / 'bin' / 'python'
     if not venv_python.exists():
         log_error("Cohere Transcribe venv not found. Run: hyprwhspr setup")
         return False
 
-    model = explicit_model or resolve_cohere_install_model(config)
+    model = explicit_model if explicit_model in COHERE_MODELS else resolve_cohere_install_model(config, explicit_model)
     _, _, label, size = COHERE_MODELS[model]
     log_info(f"Downloading Cohere {label} ({size})...")
     success, diagnostic = _download_cohere(model)

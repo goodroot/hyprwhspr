@@ -130,15 +130,18 @@ class CohereAndModelCommandTests(unittest.TestCase):
             (venv / 'bin' / 'python').touch()
             with (
                 mock.patch.object(models, 'VENV_DIR', venv),
-                mock.patch.object(models, 'resolve_cohere_install_model', return_value='2.0-nano'),
+                mock.patch.object(models, 'resolve_cohere_install_model', return_value='2.0-nano') as resolve,
                 mock.patch.object(models, '_download_cohere', return_value=(True, None)) as download,
                 mock.patch.object(models, 'set_install_state') as set_state,
             ):
                 self.assertTrue(models.download_cohere_transcribe_model())
                 self.assertTrue(models.download_cohere_transcribe_model('2.0'))
+                self.assertTrue(models.download_cohere_transcribe_model('auto'))
                 self.assertFalse(models.download_cohere_transcribe_model('03-2026'))
-        self.assertEqual([c.args[0] for c in download.call_args_list], ['2.0-nano', '2.0'])
-        self.assertEqual(set_state.call_count, 2)
+        self.assertEqual([c.args[0] for c in download.call_args_list], ['2.0-nano', '2.0', '2.0-nano'])
+        # no argument follows the config; an explicit auto overrides it
+        self.assertEqual([c.args[1] for c in resolve.call_args_list], [None, 'auto'])
+        self.assertEqual(set_state.call_count, 3)
 
     def test_auto_install_model_follows_the_gpu(self):
         settings = {}

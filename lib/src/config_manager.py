@@ -183,7 +183,7 @@ def build_default_config():
         'faster_whisper_compute_type': 'auto',   # 'auto' → int8 (CUDA and CPU)
         'faster_whisper_vad_filter': True,       # Enable Silero VAD (strips silence, reduces hallucinations)
         # Cohere Transcribe backend settings (transformers, CUDA/CPU)
-        'cohere_transcribe_model': 'auto',       # 'auto' (Nano on CPU, 2.0 on GPU) | '2.0-nano' | '2.0'
+        'cohere_transcribe_model': 'auto',       # 'auto' (2.0 on a 6 GB+ NVIDIA GPU, else Nano) | '2.0-nano' | '2.0'
         'cohere_transcribe_mode': 'clean',       # 'clean' drops fillers | 'verbatim'
         'cohere_transcribe_device': 'auto',      # 'auto' | 'cuda' | 'cpu'
         'cohere_transcribe_dtype': 'bfloat16',   # 'bfloat16' | 'float32' — bfloat16 halves VRAM without float16 overflow in attention masking
