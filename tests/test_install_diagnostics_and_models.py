@@ -129,7 +129,7 @@ class CohereAndModelCommandTests(unittest.TestCase):
             (venv / 'bin').mkdir(parents=True)
             (venv / 'bin' / 'python').touch()
             with (
-                mock.patch.object(models, 'VENV_DIR', venv),
+                mock.patch.object(models, '_cohere_python', return_value=(venv / 'bin' / 'python', '')),
                 mock.patch.object(models, 'resolve_cohere_install_model', return_value='2.0-nano') as resolve,
                 mock.patch.object(models, '_download_cohere', return_value=(True, None)) as download,
                 mock.patch.object(models, 'set_install_state') as set_state,
@@ -159,6 +159,20 @@ class CohereAndModelCommandTests(unittest.TestCase):
             self.assertEqual(backend_installer.choose_cohere_model(config),
                              ('2.0-nano', 'CPU set in config'))
         probe.assert_not_called()  # explicit models and forced CPU never probe
+
+    def test_missing_venv_points_to_setup_without_failing_the_install(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(backend_installer, 'VENV_DIR', Path(tmp) / 'absent'), \
+                mock.patch.dict('os.environ', {'HYPRWHSPR_INSTALL_METHOD': 'pacman'}), \
+                mock.patch.object(models, '_download_cohere') as download, \
+                mock.patch.object(models, 'set_install_state') as set_state, \
+                mock.patch.object(models, 'log_error') as error, \
+                mock.patch.object(models, 'log_info') as info:
+            self.assertFalse(models.download_cohere_transcribe_model('2.0'))
+        self.assertIn('Run: hyprwhspr setup', error.call_args.args[0])
+        download.assert_not_called()
+        set_state.assert_not_called()
+        self.assertNotIn('resume', ' '.join(str(c.args) for c in info.call_args_list))
 
     def test_model_status_flags_a_partial_download(self):
         from backend_utils import COHERE_MODELS

@@ -2885,6 +2885,22 @@ def resolve_cohere_install_model(config=None, setting=None) -> str:
     return choose_cohere_model(config, setting)[0]
 
 
+def cohere_python() -> Tuple[Optional[Path], str]:
+    """The Python that downloads Cohere weights, or None and how to get one."""
+    try:
+        from .installation import is_nix_install, NIX_REPAIR_HINT
+    except ImportError:
+        from installation import is_nix_install, NIX_REPAIR_HINT
+    if is_nix_install():
+        environment = os.environ.get('HYPRWHSPR_BACKEND_ENV')
+        python = Path(environment) / 'bin' / 'python' if environment else None
+        hint = NIX_REPAIR_HINT
+    else:
+        python = VENV_DIR / 'bin' / 'python'
+        hint = 'Cohere Transcribe is not installed. Run: hyprwhspr setup'
+    return (python, '') if python and python.exists() else (None, hint)
+
+
 def download_cohere_transcribe_model(model: str) -> Tuple[bool, Optional[str]]:
     """Download pinned weights through the installation's Python environment."""
     try:
@@ -2892,10 +2908,9 @@ def download_cohere_transcribe_model(model: str) -> Tuple[bool, Optional[str]]:
     except ImportError:
         from installation import is_nix_install, NIX_REPAIR_HINT
     nix = is_nix_install()
-    environment = os.environ.get('HYPRWHSPR_BACKEND_ENV') if nix else None
-    venv_python = Path(environment) / 'bin' / 'python' if environment else VENV_DIR / 'bin' / 'python'
-    if (nix and not environment) or not venv_python.exists():
-        return False, NIX_REPAIR_HINT if nix else f'Cohere Transcribe venv not found at {venv_python}'
+    venv_python, hint = cohere_python()
+    if venv_python is None:
+        return False, hint
     repo, revision = COHERE_MODELS[model][:2]
     env = {**os.environ, 'PYTHONUNBUFFERED': '1',
            'HYPRWHSPR_COHERE_REPO': repo, 'HYPRWHSPR_COHERE_REVISION': revision,

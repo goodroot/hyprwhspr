@@ -19,12 +19,12 @@ except ImportError:
     from paths import RECORDING_CONTROL_FILE, MODEL_UNLOADED_FILE
 
 try:
-    from ..backend_installer import (VENV_DIR, PYWHISPERCPP_MODELS_DIR,
+    from ..backend_installer import (VENV_DIR, PYWHISPERCPP_MODELS_DIR, cohere_python as _cohere_python,
                                      download_cohere_transcribe_model as _download_cohere,
                                      download_qwen3_asr_model as _download_qwen,
                                      resolve_cohere_install_model, set_install_state)
 except ImportError:
-    from backend_installer import (VENV_DIR, PYWHISPERCPP_MODELS_DIR,
+    from backend_installer import (VENV_DIR, PYWHISPERCPP_MODELS_DIR, cohere_python as _cohere_python,
                                    download_cohere_transcribe_model as _download_cohere,
                                    download_qwen3_asr_model as _download_qwen,
                                    resolve_cohere_install_model, set_install_state)
@@ -441,6 +441,10 @@ def download_cohere_transcribe_model(explicit_model=None, config=None):
     """Download (or resume) the selected Cohere Transcribe model."""
     if explicit_model and explicit_model != 'auto' and explicit_model not in COHERE_MODELS:
         log_error(f"Unknown Cohere model: {explicit_model}. Choose: auto, {', '.join(COHERE_MODELS)}")
+        return False
+    python, hint = _cohere_python()
+    if python is None:
+        log_error(hint)  # nothing to resume: the environment itself is missing
         return False
     model = explicit_model if explicit_model in COHERE_MODELS else resolve_cohere_install_model(config, explicit_model)
     _, _, label, size = COHERE_MODELS[model]
