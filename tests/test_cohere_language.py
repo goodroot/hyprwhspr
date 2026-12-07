@@ -122,8 +122,14 @@ class CohereLanguageTests(unittest.TestCase):
 
     def test_other_sample_rates_are_resampled_to_16k(self):
         backend = self._backend()
-        self._transcribe(backend, sample_rate=48000)
+        resampled = np.zeros(16000, dtype=np.float32)
+        with mock.patch.object(backend, '_resample_audio', return_value=resampled) as resample:
+            text, _ = self._transcribe(backend, sample_rate=48000)
 
+        resample.assert_called_once()
+        self.assertEqual(resample.call_args.args[0].shape, (48000,))
+        self.assertEqual(resample.call_args.args[1:], (48000, 16000))
+        self.assertEqual(text, "hello")
         self.assertEqual(backend._cohere_processor.requests[0][2], 16000)
 
     def test_unsupported_language_refuses_instead_of_failing_silently(self):

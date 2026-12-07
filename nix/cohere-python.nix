@@ -25,6 +25,24 @@ python313.override {
     in {
       torch = prev.torch.override { cudaSupport = false; rocmSupport = false; };
       click = wheel "click" [ ];
+      # Hub requires Click 8.4, which breaks nixpkgs' Typer 0.24. Typer 0.29
+      # bundles its CLI implementation. Retain the upstream source test checks.
+      typer = prev.typer.overridePythonAttrs (old: {
+        version = "0.29.3";
+        src = fetchurl {
+          url = "https://files.pythonhosted.org/packages/f4/8f/4583099c74623e04610d9df01ff58a9217935e88fdbd4b14167ebe99c134/typer-0.29.3.tar.gz";
+          hash = "sha256-gYmlO7loTcVR4LYecZBLMjIUiE8usUv+caqFmumA0Qo=";
+        };
+        dependencies = with final; [ annotated-doc pydantic rich shellingham ];
+        preCheck = (old.preCheck or "") + ''
+          # Subprocess tests import tests.utils; keep diagnostics wide enough
+          # that temporary paths do not wrap the asserted error messages.
+          export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
+          export COLUMNS=160
+          export TERM=xterm-256color
+          unset NO_COLOR
+        '';
+      });
       httpcore2 = wheel "httpcore2" [ final.certifi final.h11 ];
       httpx2 = wheel "httpx2" [ final.anyio final.certifi final.httpcore2 final.idna ];
       hf-xet = wheel "hf-xet" [ ];
