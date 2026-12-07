@@ -21,7 +21,9 @@ class ModelIdleUnloadTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.marker = Path(temp.name) / 'model_unloaded'
-        for name, value in (('MODEL_UNLOADED_FILE', self.marker), ('log', mock.Mock())):
+        self.failed = Path(temp.name) / 'model_failed'
+        for name, value in (('MODEL_UNLOADED_FILE', self.marker), ('MODEL_FAILED_FILE', self.failed),
+                            ('log', mock.Mock())):
             patcher = patch_app_global(self.app_cls, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -253,12 +255,15 @@ class ModelIdleUnloadTests(unittest.TestCase):
         self.assertIn('failed', app._notify_user.call_args.args[1])
         self.assertTrue(app._model_idle_unloaded)
         self.assertFalse(app._model_operation_active)
+        self.assertTrue(self.failed.exists())             # the bar shows it
+        self.assertFalse(app._backend_init_failed)        # but the press still wakes
 
         app.whisper_manager.reload_model.side_effect = lambda: True
         self.assertTrue(self._press(app))
         self._join_wake()
         self.assertEqual(app.whisper_manager.reload_model.call_count, 2)
         self.assertFalse(app._model_idle_unloaded)
+        self.assertFalse(self.failed.exists())
 
     def test_press_is_still_refused_after_an_unload_by_hand(self):
         app = self._app()

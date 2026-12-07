@@ -132,6 +132,9 @@ class FeedbackMixin:
     def _set_backend_init_failed(self, failed: bool):
         """The record gate reads the flag; the bar reads the file."""
         self._backend_init_failed = failed
+        self._show_model_failed(failed)
+
+    def _show_model_failed(self, failed: bool):
         try:
             if failed:
                 repair = getattr(self.whisper_manager, 'model_load_error', None)

@@ -353,6 +353,7 @@ class ControlMixin:
                     self._notify_user("hyprwhspr", "Model ready", urgency="low",
                                       kind="result", slot="model")
             else:
+                self._show_model_failed(True)
                 self._report_model_load_failed(
                     "Model failed to load — check logs, then run: hyprwhspr model reload")
 
