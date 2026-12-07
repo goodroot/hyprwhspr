@@ -190,27 +190,14 @@ def cohere_cache_dir(model, hub_dir=None):
     return Path(hub_dir) / ('models--' + COHERE_MODELS[model][0].replace('/', '--'))
 
 
-def cohere_model_cached(model, hub_dir=None):
-    """The pinned snapshot's weights finished downloading."""
-    snapshot = cohere_cache_dir(model, hub_dir) / 'snapshots' / COHERE_MODELS[model][1]
-    return (snapshot / 'model.safetensors').is_file()
+COHERE_REQUIRED_FILES = ('config.json', 'processor_config.json', 'tokenizer.json',
+                         'tokenizer_config.json', 'model.safetensors')
 
-# English names for the languages Qwen3-ASR recognises, keyed by the ISO codes
-# used everywhere else in hyprwhspr. llama.cpp forwards a transcription's
-# `language` field by appending it to a natural-language prompt
-# ("Transcribe audio to text (language: %s)"), and Qwen's own vocabulary is
-# language *names* — it emits "language Japanese<asr_text>…" — so an ISO code
-# is a poor hint. Codes absent here fall through unmapped rather than guessing.
-LANGUAGE_NAMES = {
-    'ar': 'Arabic', 'cs': 'Czech', 'da': 'Danish', 'de': 'German', 'el': 'Greek',
-    'en': 'English', 'es': 'Spanish', 'fa': 'Persian', 'fi': 'Finnish',
-    'fil': 'Filipino', 'fr': 'French', 'hi': 'Hindi', 'hu': 'Hungarian',
-    'id': 'Indonesian', 'it': 'Italian', 'ja': 'Japanese', 'ko': 'Korean',
-    'mk': 'Macedonian', 'ms': 'Malay', 'nl': 'Dutch', 'pl': 'Polish',
-    'pt': 'Portuguese', 'ro': 'Romanian', 'ru': 'Russian', 'sv': 'Swedish',
-    'th': 'Thai', 'tr': 'Turkish', 'vi': 'Vietnamese', 'yue': 'Cantonese',
-    'zh': 'Chinese',
-}
+
+def cohere_model_cached(model, hub_dir=None):
+    """True when the pinned snapshot holds every file the loader reads."""
+    snapshot = cohere_cache_dir(model, hub_dir) / 'snapshots' / COHERE_MODELS[model][1]
+    return all((snapshot / name).is_file() for name in COHERE_REQUIRED_FILES)
 
 
 def language_name(language):

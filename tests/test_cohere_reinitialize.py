@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "lib" / "src"))
 
-from backend_utils import COHERE_MODELS, resolve_cohere_model
+from backend_utils import COHERE_MODELS, COHERE_REQUIRED_FILES, resolve_cohere_model
 from backends.cohere_backend import NEEDS_SETUP, CohereBackend, _cached_model_path
 from service_log import log
 
@@ -41,9 +41,11 @@ class CohereCachedSnapshotTests(unittest.TestCase):
                 mock.patch.dict(os.environ, {'HF_HUB_CACHE': hub}):
             snapshot = Path(hub) / ('models--' + repo.replace('/', '--')) / 'snapshots' / revision
             snapshot.mkdir(parents=True)
-            with self.assertRaises(FileNotFoundError):
-                _cached_model_path('2.0-nano')  # no weights yet
             (snapshot / 'model.safetensors').touch()
+            with self.assertRaises(FileNotFoundError):
+                _cached_model_path('2.0-nano')  # weights alone are not a usable model
+            for name in COHERE_REQUIRED_FILES:
+                (snapshot / name).touch()
             with mock.patch.dict(sys.modules, {'huggingface_hub': None}):
                 self.assertEqual(_cached_model_path('2.0-nano'), str(snapshot))
 

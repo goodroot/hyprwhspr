@@ -387,10 +387,12 @@ def cohere_transcribe_model_status(config=None):
     found = False
     for model, (_, _, label, _) in COHERE_MODELS.items():
         cache = cohere_cache_dir(model)
-        if cache.exists():
+        if cohere_model_cached(model):
             found = True
             total = sum(f.stat().st_size for f in cache.rglob('*') if f.is_file())
             log_success(f"  {label} ({total / 1024 ** 3:.1f} GB)")
+        elif cache.exists():
+            log_warning(f"  {label} is incomplete. Run: hyprwhspr model download {model}")
     if not found:
         log_warning("No Cohere Transcribe model downloaded.")
         log_info("Run: hyprwhspr model download")

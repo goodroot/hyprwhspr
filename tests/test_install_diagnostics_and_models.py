@@ -157,6 +157,25 @@ class CohereAndModelCommandTests(unittest.TestCase):
                              ('2.0-nano', 'CPU set in config'))
         probe.assert_not_called()  # explicit models and forced CPU never probe
 
+    def test_model_status_flags_a_partial_download(self):
+        from backend_utils import COHERE_MODELS
+        config = mock.Mock()
+        config.get_setting.side_effect = lambda key, default=None: default
+        with tempfile.TemporaryDirectory() as hub, \
+                mock.patch.dict('os.environ', {'HF_HUB_CACHE': hub}), \
+                mock.patch.object(models, 'log_success') as ok, \
+                mock.patch.object(models, 'log_warning') as warn, \
+                mock.patch.object(models, 'log_info'):
+            repo, revision = COHERE_MODELS['2.0'][:2]
+            snapshot = Path(hub) / ('models--' + repo.replace('/', '--')) / 'snapshots' / revision
+            snapshot.mkdir(parents=True)
+            (snapshot / 'model.safetensors').touch()
+            models.cohere_transcribe_model_status(config)
+        ok.assert_not_called()
+        warnings = ' '.join(call.args[0] for call in warn.call_args_list)
+        self.assertIn('incomplete', warnings)
+        self.assertIn('hyprwhspr model download 2.0', warnings)
+
     def test_model_status_absence_is_still_command_success(self):
         config = mock.Mock()
         config.get_setting.return_value = 'cohere-transcribe'

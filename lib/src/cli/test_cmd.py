@@ -204,10 +204,10 @@ def test_command(live: bool = False, mic_only: bool = False):
             from transformers import AutoModelForSpeechSeq2Seq  # noqa: F401
             log_success("Cohere Transcribe (transformers) available")
             try:
-                from ..backend_utils import COHERE_MODELS, cohere_cache_dir
+                from ..backend_utils import COHERE_MODELS, cohere_model_cached
             except ImportError:
-                from backend_utils import COHERE_MODELS, cohere_cache_dir
-            if any(cohere_cache_dir(model).exists() for model in COHERE_MODELS):
+                from backend_utils import COHERE_MODELS, cohere_model_cached
+            if any(cohere_model_cached(model) for model in COHERE_MODELS):
                 log_success("Model weights cached in ~/.cache/huggingface/hub/")
             else:
                 log_warning("Model weights not downloaded. Run: hyprwhspr model download")
