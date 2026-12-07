@@ -163,7 +163,8 @@ COHERE_MODEL_CHOICES = ('auto',) + tuple(COHERE_MODELS)
 # Repo files the backend never reads.
 COHERE_DOWNLOAD_IGNORE = ('assets/*', 'tests/*', 'README.md')
 # auto picks 2.0 only when it fits beside other GPU work.
-COHERE_FULL_MIN_VRAM = 6 * 1024 ** 3
+# "6 GB" cards: torch reports a few percent less total memory than nvidia-smi.
+COHERE_FULL_MIN_VRAM = int(5.5 * 1024 ** 3)
 
 
 def resolve_cohere_model(setting, device_setting='auto', cuda_available=False, vram_bytes=0):

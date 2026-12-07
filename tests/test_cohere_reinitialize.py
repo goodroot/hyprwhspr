@@ -58,6 +58,7 @@ class ResolveCohereModelTests(unittest.TestCase):
                 (('auto', 'auto', False, 0), '2.0-nano'),
                 (('auto', 'cuda', True, small), '2.0-nano'),
                 (('auto', 'cuda', True, big), '2.0'),
+                (('auto', 'cuda', True, 5961 * 2**20), '2.0'),  # torch's view of a 6 GB card
                 ((None, 'auto', True, big), '2.0'),
                 (('03-2026', 'cuda', True, big), '2.0-nano')):  # unknown falls back
             with self.subTest(args=args):
