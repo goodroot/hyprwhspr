@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/4c223e85-2916-494f-b7b1-766ce1bdc991
 - **Fast defaults** — Models stay loaded between recordings.
 - **Offline and private** — Local transcription stays on your machine. Cloud is optional.
 - **Local models** — Cohere Transcribe, Parakeet TDT V3, Orukeet, Whisper and Qwen3-ASR.
-- **CPU or GPU** — Parakeet via onnx-asr on CPU; CUDA and Vulkan on supported backends.
+- **CPU or GPU** — Cohere Transcribe 2.0 Nano for CPU dictation; CUDA and Vulkan on supported backends.
 - **Free up GPU memory** — Unload models on demand or when idle.
 - **Multilingual** — Many languages, including Qwen3-ASR for Chinese, Japanese and Korean.
 - **Translation** — Translate speech to English with a compatible Whisper model.
@@ -110,9 +110,11 @@ walked you through setup, run:
 # choose your options
 hyprwhspr setup
 
-# select a backend for your hardware
+# use Cohere with automatic model selection
 hyprwhspr setup auto
 ```
+
+`hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. See [Cohere Transcribe](docs/backends/COHERE_TRANSCRIBE.md) for model and memory details. Nix uses its packaged Whisper.cpp CPU runtime.
 
 ### First use
 

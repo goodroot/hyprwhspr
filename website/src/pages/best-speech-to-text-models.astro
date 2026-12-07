@@ -13,9 +13,8 @@ import BlogPost from "../layouts/BlogPost.astro";
 
     <p>
         Latency, accuracy, GPU requirements, language support, privacy — all of
-        it flows from your model choice. The good news: in 2026, every tier is
-        genuinely excellent. The question is matching the model to your hardware
-        and workflow.
+        it flows from your model choice. Start with a model that fits your
+        hardware and supports your language.
     </p>
 
     <p>
@@ -46,7 +45,7 @@ import BlogPost from "../layouts/BlogPost.astro";
     </p>
 
     <ul>
-        <li>Nano: ~0.9 GB, suited to CPU. 2.0: ~4.3 GB, suited to GPU.</li>
+        <li>Downloads: ~0.9 GB for Nano, ~4.3 GB for 2.0. Nano uses roughly 1.8 GB for weights on CPU, plus inference overhead.</li>
         <li>
             14 languages including English, German, French, Spanish, Japanese,
             Korean, with automatic language detection
@@ -54,6 +53,13 @@ import BlogPost from "../layouts/BlogPost.astro";
         <li>Clean output drops fillers; verbatim keeps them</li>
         <li>Privacy: fully local</li>
     </ul>
+
+    <p>
+        <code>hyprwhspr setup auto</code> selects Nano by default, or full 2.0
+        on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano;
+        AMD/Intel systems use CPU unless you select a Vulkan backend.
+        See <a href="/docs/backends/cohere-transcribe/">Cohere setup</a> for details.
+    </p>
 
     <h2>Parakeet TDT V3</h2>
 

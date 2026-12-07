@@ -20,7 +20,7 @@ Roughly, at default settings:
 | Cohere Transcribe 2.0 | Cohere Transcribe | ~4.3 GB on GPU · ~8.6 GB on CPU |
 | — | [REST API](REST_API.md) · [Realtime WebSocket](REALTIME_WEBSOCKET.md) | none |
 
-Whisper figures are model sizes; expect some overhead on top. Qwen3-ASR's context adds ~0.9 GB at the default 8192 tokens.
+Whisper and Cohere figures are weight sizes; allow additional memory for inference. Cohere's Auto model choice selects full 2.0 on NVIDIA with at least 6 GB of total VRAM, or Nano otherwise. It does not check how much VRAM other applications are using. Qwen3-ASR's context adds ~0.9 GB at the default 8192 tokens.
 
 ## Spending less
 

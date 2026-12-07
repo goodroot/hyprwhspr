@@ -27,9 +27,9 @@ except ImportError:
     from paths import CONFIG_FILE
 
 try:
-    from ..backend_utils import BACKEND_IMPORT_MODULES, LOCAL_INSTALL_BACKENDS, normalize_backend
+    from ..backend_utils import BACKEND_IMPORT_MODULES, LOCAL_INSTALL_BACKENDS, normalize_backend, COHERE_MODEL_CHOICES, COHERE_MODELS
 except ImportError:
-    from backend_utils import BACKEND_IMPORT_MODULES, LOCAL_INSTALL_BACKENDS, normalize_backend
+    from backend_utils import BACKEND_IMPORT_MODULES, LOCAL_INSTALL_BACKENDS, normalize_backend, COHERE_MODEL_CHOICES, COHERE_MODELS
 
 try:
     from ..backend_installer import VENV_DIR
@@ -312,9 +312,9 @@ def omarchy_command(args=None):
     Automated setup
 
     This command:
-    1. Auto-detects GPU hardware (NVIDIA/AMD/Intel/CPU) or uses specified backend
-    2. Installs Whisper to match: faster-whisper on NVIDIA or CPU, whisper.cpp
-       with Vulkan on AMD/Intel
+    1. Uses Cohere Transcribe or the specified backend
+    2. Installs Cohere Transcribe: Nano by default, full 2.0 on NVIDIA with
+       at least 6 GB total VRAM
     3. Configures defaults (auto recording mode unless you chose another,
        bar integration for detected shells); other existing settings are kept
     4. Sets up and starts systemd service
@@ -324,10 +324,10 @@ def omarchy_command(args=None):
 
     Args:
         args: Optional argparse namespace with:
-            - backend: 'faster-whisper', 'nvidia', 'vulkan', 'cpu', 'onnx-asr',
-              'parakeet-cpp' or 'qwen3-asr' (default: auto-detect)
-            - model: Model name to download (default: 'large-v3-turbo' for
-              faster-whisper on NVIDIA, else 'base' for whisper, auto for onnx-asr)
+            - backend: 'cohere-transcribe', 'faster-whisper', 'nvidia', 'vulkan', 'cpu', 'onnx-asr',
+              'parakeet-cpp' or 'qwen3-asr' (default: cohere-transcribe)
+            - model: Model name to download (default: auto for Cohere and onnx-asr,
+              large-v3-turbo for faster-whisper on NVIDIA, base for other Whisper)
             - no_waybar: Skip bar integration (Waybar/Noctalia)
             - no_mic_osd: Disable mic-osd visualization
             - no_systemd: Skip systemd service setup
@@ -339,7 +339,7 @@ def omarchy_command(args=None):
     or use --hypr-bindings flag.
     """
     # Import functions we need
-    from backend_installer import detect_gpu_type, install_backend
+    from backend_installer import detect_gpu_type, install_backend, choose_cohere_model
     from config_manager import ConfigManager
 
     # Extract CLI options with defaults for backwards compatibility
@@ -362,25 +362,17 @@ def omarchy_command(args=None):
         log_warning("MISE detected - using explicit interpreter paths without changing manager configuration")
         log_warning(f"Details:\n    {mise_details}")
 
-    # 3. Determine backend (explicit or auto-detect). Matches the interactive
-    # Whisper entry: faster-whisper covers NVIDIA and CPU; whisper.cpp only
-    # earns its place on AMD/Intel through Vulkan.
+    # 3. Cohere is the default; explicit backend choices remain available.
     gpu_type = None
-    if explicit_backend:
-        backend = explicit_backend
-        log_info(f"Using specified backend: {backend.upper()}")
-    else:
-        log_info("Detecting hardware...")
-        gpu_type = detect_gpu_type()  # Returns 'nvidia', 'vulkan', or 'cpu'
-        backend = 'vulkan' if gpu_type == 'vulkan' else 'faster-whisper'
-
-        gpu_descriptions = {
-            'nvidia': 'NVIDIA GPU with CUDA acceleration',
-            'vulkan': 'GPU with Vulkan acceleration (AMD/Intel/other)',
-            'cpu': 'CPU-only (no GPU detected)'
-        }
-
-        log_success(f"Detected: {gpu_descriptions[gpu_type]}")
+    backend = explicit_backend or 'cohere-transcribe'
+    cohere_model = None
+    if backend == 'cohere-transcribe':
+        cohere_model = explicit_model or 'auto'
+        if cohere_model not in COHERE_MODEL_CHOICES:
+            log_error(f"Unknown Cohere model: {cohere_model}. Choose: {', '.join(COHERE_MODEL_CHOICES)}")
+            return False
+        picked, reason = choose_cohere_model(ConfigManager(), cohere_model)
+        log_info(f"Cohere {COHERE_MODELS[picked][2]}" + (f" · {reason}" if reason else ""))
 
     log_info(f"Installing: {backend.upper()} backend")
 
@@ -412,7 +404,8 @@ def omarchy_command(args=None):
     print("Backend Installation")
     print("="*60)
 
-    if not install_backend(backend, force_rebuild=False, custom_python=python_path):
+    install_options = {'cohere_model': cohere_model} if cohere_model else {}
+    if not install_backend(backend, force_rebuild=False, custom_python=python_path, **install_options):
         log_error("Backend installation failed")
         return False
     
@@ -438,6 +431,9 @@ def omarchy_command(args=None):
     if backend == 'onnx-asr':
         apply_selection(config, onnx_selection)
         log_info(f"Configured onnx-asr with model: {onnx_selection[0]}")
+    elif backend == 'cohere-transcribe':
+        config.set_setting('transcription_backend', 'cohere-transcribe')
+        config.set_setting('cohere_transcribe_model', cohere_model)
     elif backend == 'parakeet-cpp':
         config.set_setting('transcription_backend', 'parakeet-cpp')
     elif backend == 'faster-whisper':
@@ -495,11 +491,10 @@ def omarchy_command(args=None):
 
     remaining = Remaining()
 
-    # 6. Download model (for local whisper backends only); the others install
-    # their model with the backend.
+    # 6. Ensure the configured model is ready before starting the service.
     model = fw_model if backend == 'faster-whisper' else (
         whisper_model if backend in ('cpu', 'nvidia', 'vulkan') else None)
-    model_ready = ensure_model(backend, model, remaining)
+    model_ready = ensure_model(backend, cohere_model or model, remaining)
 
     # 7. Bar integration (whichever supported shells are detected, unless skipped)
     print("\n" + "="*60)

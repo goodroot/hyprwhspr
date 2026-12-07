@@ -304,21 +304,16 @@ class AutoSetupTests(unittest.TestCase):
             self.assertEqual(settings['transcription_backend'], 'onnx-asr')
             self.assertEqual(settings['onnx_asr_model'], kept)
 
-    def test_detected_hardware_matches_the_whisper_menu_entry(self):
-        # NVIDIA and CPU get faster-whisper; AMD/Intel keep whisper.cpp on Vulkan.
-        for gpu, backend, key, model in (
-                ('nvidia', 'faster-whisper', 'faster_whisper_model', 'large-v3-turbo'),
-                ('cpu', 'faster-whisper', 'faster_whisper_model', 'base'),
-                ('vulkan', 'pywhispercpp', 'model', 'base')):
+    def test_explicit_faster_whisper_sizes_model_for_hardware(self):
+        for gpu, model in (('nvidia', 'large-v3-turbo'), ('cpu', 'base')):
             with self.subTest(gpu=gpu):
-                outcome, _, settings, installer = self._run(None, True, backend=None, gpu=gpu)
+                outcome, _, settings, installer = self._run(
+                    None, True, backend='faster-whisper', gpu=gpu)
                 self.assertTrue(outcome)
-                installer.assert_called_once()
-                self.assertEqual(installer.call_args.args[0],
-                                 'vulkan' if gpu == 'vulkan' else 'faster-whisper')
-                self.assertEqual(settings['transcription_backend'], backend)
-                self.assertEqual(settings[key], model)
-                self.assertEqual(self.fw_download.called, backend == 'faster-whisper')
+                self.assertEqual(installer.call_args.args[0], 'faster-whisper')
+                self.assertEqual(settings['transcription_backend'], 'faster-whisper')
+                self.assertEqual(settings['faster_whisper_model'], model)
+                self.assertTrue(self.fw_download.called)
 
     def test_explicit_whisper_cpp_backends_still_install(self):
         for explicit in ('cpu', 'nvidia'):

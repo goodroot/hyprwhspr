@@ -69,13 +69,15 @@ cd hyprwhspr
 
 Want to choose everything? Answer no to recommended settings.
 
-For automatic backend selection and default settings:
+For Cohere Transcribe with automatic model selection and default settings:
 
 ```bash
 hyprwhspr setup auto
 ```
 
-Authentication may still ask for your password.
+`hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. Nix uses its packaged Whisper.cpp CPU runtime instead.
+
+Downloads can take several minutes. Authentication may still ask for your password.
 
 If a step fails, setup lists the commands that finish it.
 

@@ -1,10 +1,10 @@
 # Cohere Transcribe
 
-Cohere Transcribe 2.0 speaks 14 languages. It runs on CPU or NVIDIA GPU.
+Cohere Transcribe 2.0 transcribes 14 languages. Nano is the smaller model for CPU dictation; the full model offers higher accuracy on Cohere's benchmarks. Both run on CPU or NVIDIA GPU.
 
 Two sizes:
 
-| Model | Size | Cohere's English WER |
+| Model | Download size | Cohere's English WER |
 |-------|------|----------------------|
 | 2.0 Nano | ~0.9 GB | 5.22% |
 | 2.0 | ~4.3 GB | 4.39% |
@@ -17,15 +17,17 @@ Leave `language` unset and the model detects it. Detection is weaker on clips un
 
 ## Setup
 
-Run `hyprwhspr setup` and select **Cohere**, then pick a model:
+For automatic selection, run `hyprwhspr setup auto`. To choose yourself, run `hyprwhspr setup` and select **Cohere**, then pick a model:
 
-- **Auto** runs Nano on CPU and 2.0 on a GPU with 6 GB or more.
+- **Auto** selects 2.0 on NVIDIA with at least 6 GB of total VRAM, or Nano otherwise. Forcing CPU selects Nano.
 - **2.0 Nano** is fast and small.
-- **2.0** is the most accurate.
+- **2.0** has the lower error rate on Cohere's benchmarks.
 
 Setup downloads the model. No Hugging Face token is needed.
 
-To switch models later, run setup again or `hyprwhspr model download 2.0`.
+Auto checks total GPU memory, not currently free memory. Nano can also run on a smaller NVIDIA GPU. On CPU, allow roughly 1.8 GB for Nano's weights, plus inference overhead. See [memory requirements](MEMORY.md).
+
+To switch models later, run setup again and choose the model. `hyprwhspr model download 2.0` only downloads it; it does not change your configured model.
 
 ## Configuration
 
@@ -41,7 +43,7 @@ To switch models later, run setup again or `hyprwhspr model download 2.0`.
 
 `clean` drops fillers and false starts. `verbatim` keeps every word.
 
-GPUs run bfloat16. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPU runs float32.
+GPUs default to bfloat16; `float32` uses more memory. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPU runs float32.
 
 Models live in `~/.cache/huggingface/hub/`.
 

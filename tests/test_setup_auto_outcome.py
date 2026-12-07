@@ -30,13 +30,15 @@ def _config(settings):
 
 class AutoSetupOutcomeTests(unittest.TestCase):
     def _run(self, backend='cpu', model=None, downloaded=True, no_systemd=False,
-             service_installed=True, running=True, validated=True, settings=None):
+             service_installed=True, running=True, validated=True, settings=None, vram=0):
         settings = dict(settings or {})
         args = types.SimpleNamespace(backend=backend, model=model, no_waybar=True,
                                      no_systemd=no_systemd)
         out = io.StringIO()
         with patch.object(install, '_check_mise_active', return_value=(False, '')), \
-             patch.object(backend_installer, 'install_backend', return_value=True), \
+             patch.object(backend_installer, 'install_backend', return_value=True) as installer, \
+             patch.object(backend_installer, 'gpu_memory_bytes', return_value=vram), \
+             patch.object(setup_finish, 'ensure_cohere_model', return_value=downloaded) as cohere, \
              patch.object(backend_installer, 'detect_gpu_type', return_value='cpu'), \
              patch.object(backend_installer, 'download_pywhispercpp_model',
                           return_value=downloaded) as download, \
@@ -52,8 +54,60 @@ class AutoSetupOutcomeTests(unittest.TestCase):
              patch.object(setup_finish, 'validate_command', return_value=validated), \
              contextlib.redirect_stdout(out):
             outcome = install.omarchy_command(args)
-        self.calls = dict(download=download, fw_download=fw_download, service=service)
+        self.settings = settings
+        self.calls = dict(download=download, fw_download=fw_download, service=service, installer=installer, cohere=cohere)
         return outcome, out.getvalue()
+
+    def test_default_selects_cohere_and_reports_hardware_model(self):
+        for vram, label in ((0, 'Transcribe 2.0 Nano'), (4, 'Transcribe 2.0 Nano'),
+                            (6, 'Transcribe 2.0 ·'), (16, 'Transcribe 2.0 ·')):
+            with self.subTest(vram=vram):
+                outcome, text = self._run(backend=None, vram=vram * 1024 ** 3)
+                self.assertTrue(outcome)
+                self.assertIn(label, text)
+                self.assertEqual(self.settings['transcription_backend'], 'cohere-transcribe')
+                self.assertEqual(self.settings['cohere_transcribe_model'], 'auto')
+                self.calls['installer'].assert_called_once_with(
+                    'cohere-transcribe', force_rebuild=False, custom_python=None, cohere_model='auto')
+                self.calls['cohere'].assert_called_once_with('auto')
+                self.calls['download'].assert_not_called()
+
+    def test_explicit_cohere_model_overrides_old_selection(self):
+        outcome, text = self._run(backend='cohere-transcribe', model='2.0-nano',
+                                  settings={'cohere_transcribe_model': '2.0'})
+        self.assertTrue(outcome)
+        self.assertEqual(self.settings['cohere_transcribe_model'], '2.0-nano')
+        self.assertEqual(self.calls['installer'].call_args.kwargs['cohere_model'], '2.0-nano')
+        self.calls['cohere'].assert_called_once_with('2.0-nano')
+
+    def test_forced_cpu_keeps_nano_on_large_gpu(self):
+        outcome, text = self._run(backend=None, vram=16 * 1024 ** 3,
+                                  settings={'cohere_transcribe_device': 'cpu'})
+        self.assertTrue(outcome)
+        self.assertIn('Transcribe 2.0 Nano · CPU set in config', text)
+        self.assertEqual(self.settings['cohere_transcribe_device'], 'cpu')
+
+    def test_explicit_whisper_backends_remain_available(self):
+        for backend, configured in (('vulkan', 'pywhispercpp'), ('faster-whisper', 'faster-whisper')):
+            with self.subTest(backend=backend):
+                outcome, text = self._run(backend=backend, model='small')
+                self.assertTrue(outcome)
+                self.assertEqual(self.settings['transcription_backend'], configured)
+                self.calls['installer'].assert_called_once_with(
+                    backend, force_rebuild=False, custom_python=None)
+                self.calls['cohere'].assert_not_called()
+
+    def test_invalid_cohere_model_stops_before_install(self):
+        outcome, text = self._run(backend=None, model='tiny')
+        self.assertFalse(outcome)
+        self.calls['installer'].assert_not_called()
+        self.calls['service'].assert_not_called()
+
+    def test_cohere_download_failure_prevents_service_start(self):
+        outcome, text = self._run(backend=None, downloaded=False)
+        self.assertFalse(outcome)
+        self.calls['service'].assert_not_called()
+        self.assertIn('hyprwhspr model download', text)
 
     def test_success_starts_the_service_once_and_names_the_shortcut(self):
         outcome, text = self._run(settings={'primary_shortcut': 'SUPER+SHIFT+R'})
@@ -115,7 +169,8 @@ class AutoAliasTests(unittest.TestCase):
         return exit_.exception.code
 
     def test_both_aliases_exit_nonzero_on_incomplete_setup(self):
-        for argv in (['setup', 'auto'], ['install', 'auto']):
+        for argv in (['setup', 'auto'], ['install', 'auto'],
+                     ['setup', 'auto', '--backend', 'cohere-transcribe', '--model', '2.0-nano']):
             with self.subTest(argv=argv):
                 self.assertEqual(self._main(argv), 1)
 

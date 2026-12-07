@@ -92,9 +92,9 @@ import "../styles/global.css";
                                 Ships with support for <strong
                                     >Parakeet TDT V3</strong
                                 >, <strong>Cohere Transcribe</strong>, and the
-                                full <strong>Whisper</strong> family. On CPU? <strong
-                                    >onnx-asr</strong
-                                > runs Parakeet on CPU. Keep models
+                                full <strong>Whisper</strong> family. <strong
+                                    >Transcribe 2.0 Nano</strong
+                                > makes CPU dictation an easy starting point. Keep models
                                 loaded between recordings to avoid repeated startup costs.
                             </p>
                         </div>
@@ -108,9 +108,10 @@ import "../styles/global.css";
                                 <h3>CPU or GPU</h3>
                             </div>
                             <p>
-                                Auto-detects <strong>NVIDIA CUDA</strong>, <strong
+                                Cohere runs on CPU or <strong>NVIDIA CUDA</strong>.
+                                Whisper and other backends also support <strong
                                     >AMD/Intel Vulkan</strong
-                                >, or falls back to CPU. Unload the model from
+                                >. Unload the model from
                                 VRAM on demand — free resources, then reload
                                 without restarting the service.
                             </p>
@@ -371,7 +372,7 @@ import "../styles/global.css";
                                 </div>
                                 <div>
                                     <span class="code-prompt">$</span>
-                                    <span class="code-line">hyprwhspr setup</span>
+                                    <span class="code-line">hyprwhspr setup auto</span>
                                 </div>
                             </div>
                         </div>
@@ -406,6 +407,12 @@ import "../styles/global.css";
                         </div>
                     </div>
 
+                    <p class="install-next">
+                        <code>hyprwhspr setup auto</code> installs Cohere Transcribe 2.0:
+                        Nano for CPU dictation, or the full model on NVIDIA with at least
+                        6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Downloads can
+                        take several minutes. Prefer to choose? Run <code>hyprwhspr setup</code>.
+                    </p>
                     <p class="install-next">
                         First dictation, updates and what's next: <a href="/docs/quick-start/">quick start guide →</a>
                     </p>
