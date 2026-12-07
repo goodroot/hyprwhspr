@@ -9,7 +9,7 @@ except ImportError:
     from output_control import log_info, log_success, log_warning
 
 from .maintenance import validate_command
-from .models import download_model, download_faster_whisper_model
+from .models import download_model, download_faster_whisper_model, ensure_cohere_model
 from .systemd import setup_systemd, _is_service_running_via_systemd, _is_running_manually
 
 WHISPER_CPP_BACKENDS = ('pywhispercpp', 'cpu', 'nvidia', 'amd', 'vulkan')
@@ -33,7 +33,12 @@ class Remaining:
 
 
 def ensure_model(backend: str, model, remaining: Remaining) -> bool:
-    """Download the Whisper model the service will load; other backends bring their own."""
+    """Download the model the service will load; other backends bring their own."""
+    if backend == 'cohere-transcribe':
+        ready = ensure_cohere_model(model)
+        if not ready:
+            remaining.need('Download the model: hyprwhspr model download')
+        return ready
     if not model:
         return True
     if backend in WHISPER_CPP_BACKENDS:

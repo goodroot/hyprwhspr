@@ -657,6 +657,28 @@ def get_state(key: str) -> str:
     return ''
 
 
+def dependencies_changed_since_setup(backend: str, provider: Optional[str] = None) -> bool:
+    """True when setup recorded a dependency plan for this backend that no longer matches its manifests."""
+    try:
+        from .installation import is_nix_install
+    except ImportError:
+        from installation import is_nix_install
+    if is_nix_install() or os.environ.get('HYPRWHSPR_GENERATION'):
+        return False  # managed releases install a venv per release
+    stored = get_state('dependency_plan_fingerprint')
+    if not stored:
+        return False
+    # Setup picks the GPU manifest by hardware; either one may be installed.
+    variants = {'onnx-asr': (None, 'gpu'), 'faster-whisper': (None, 'cuda')}.get(backend, (None,))
+    try:
+        plans = [resolve_dependency_plan(backend, provider, variant) for variant in variants]
+    except Exception:
+        return False  # no plan for this backend, or unreadable manifests
+    if get_state('dependency_family') != plans[0].family:
+        return False  # backend switched in config without setup; nothing to compare
+    return all(plan.fingerprint != stored for plan in plans)
+
+
 def set_state(key: str, value: str):
     """Set a value in the state file"""
     init_state()

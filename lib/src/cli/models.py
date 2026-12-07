@@ -35,9 +35,9 @@ except ImportError:
     from qwen3_asr_runtime import QWEN3_ASR_MODELS
 
 try:
-    from ..backend_utils import normalize_backend, COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir
+    from ..backend_utils import normalize_backend, COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir, cohere_model_cached
 except ImportError:
-    from backend_utils import normalize_backend, COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir
+    from backend_utils import normalize_backend, COHERE_LANGUAGES, COHERE_MODELS, cohere_cache_dir, cohere_model_cached
 
 try:
     from ..output_control import (log_info, log_success, log_warning, log_error,
@@ -423,6 +423,15 @@ def list_cohere_transcribe_models(config=None):
     print()
     print("Storage: ~/.cache/huggingface/hub/")
     print("Precision: bfloat16 on GPU, float32 on CPU")
+
+
+def ensure_cohere_model(setting=None, config=None):
+    """Download the Cohere model the service will load unless it is already cached."""
+    model = resolve_cohere_install_model(config, setting)
+    if cohere_model_cached(model):
+        log_success(f"Cohere {COHERE_MODELS[model][2]} ready")
+        return True
+    return download_cohere_transcribe_model(model, config)
 
 
 def download_cohere_transcribe_model(explicit_model=None, config=None):

@@ -38,11 +38,9 @@ except ImportError:
                                LOCAL_INSTALL_BACKENDS, normalize_backend)
 
 try:
-    from ..backend_installer import (install_backend, VENV_DIR, download_cohere_transcribe_model,
-                                     resolve_cohere_install_model)
+    from ..backend_installer import install_backend, VENV_DIR, dependencies_changed_since_setup
 except ImportError:
-    from backend_installer import (install_backend, VENV_DIR, download_cohere_transcribe_model,
-                                   resolve_cohere_install_model)
+    from backend_installer import install_backend, VENV_DIR, dependencies_changed_since_setup
 
 try:
     from ..qwen3_asr_runtime import DEFAULT_MODEL as DEFAULT_QWEN_MODEL
@@ -393,6 +391,10 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
                     cleanup_venv = Confirm.ask("Remove the local venv to free space?", default=False)
                     return (selected, cleanup_venv, False, None)
 
+            if (current_backend == selected and selected in LOCAL_INSTALL_BACKENDS
+                    and dependencies_changed_since_setup(selected)):
+                print(f"\n{BACKEND_DISPLAY_NAMES.get(selected, selected)} needs an update.")
+                return (selected, False, True, model_choice)
             if current_backend == selected and selected in LOCAL_INSTALL_BACKENDS:
                 # Picking another model is a model change, not a reinstall.
                 if (model_choice is not None
@@ -1102,16 +1104,6 @@ def setup_command(python_path: Optional[str] = None):
         current = resolve_model(existing_cfg) if current_backend == backend_normalized else None
         onnx_selection = prepare_selection(onnx_selection, current)
 
-    # A Cohere model change on an installed backend only downloads the model.
-    if cohere_model and current_backend == backend_normalized and not wants_reinstall:
-        model = resolve_cohere_install_model(setting=cohere_model)
-        _, _, label, size = COHERE_MODELS[model]
-        log_info(f"Downloading Cohere {label} ({size})...")
-        downloaded, diagnostic = download_cohere_transcribe_model(model)
-        if not downloaded:
-            log_error(diagnostic or 'Cohere Transcribe model download failed')
-            remaining.need('Download the model with: hyprwhspr model download')
-
     # Step 2: Provider/model selection (if REST API backend)
     remote_config = None
     selected_model = None
@@ -1637,7 +1629,8 @@ def setup_command(python_path: Optional[str] = None):
             log_info("Skipping compositor bindings setup")
         
         # The model must be in place before the service loads it.
-        model_ready = ensure_model(backend_normalized, faster_whisper_model or selected_model, remaining)
+        model_ready = ensure_model(backend_normalized, faster_whisper_model or selected_model or cohere_model,
+                                   remaining)
 
         # Step 3: Systemd
         start_service(setup_systemd_choice, model_ready, remaining)

@@ -26,7 +26,7 @@ class WhisperEngineTests(unittest.TestCase):
 
 
 class BackendMenuTests(unittest.TestCase):
-    def _select(self, current, answers, settings=None, confirm=True):
+    def _select(self, current, answers, settings=None, confirm=True, stale=False):
         """Drive _prompt_backend_selection; returns (result, prompts asked)."""
         answers = iter(answers)
         asked = []
@@ -46,6 +46,7 @@ class BackendMenuTests(unittest.TestCase):
              patch.object(setup, 'Prompt', types.SimpleNamespace(ask=ask)), \
              patch.object(setup, 'Confirm', types.SimpleNamespace(ask=confirm_ask)), \
              patch.object(backend_installer, 'detect_gpu_type', return_value='nvidia'), \
+             patch.object(setup, 'dependencies_changed_since_setup', return_value=stale), \
              contextlib.redirect_stdout(io.StringIO()):
             return setup._prompt_backend_selection(settings), asked
 
@@ -78,6 +79,11 @@ class BackendMenuTests(unittest.TestCase):
             result, asked = self._select('cohere-transcribe', ['3', None], confirm=confirm)
             self.assertEqual(result, ('cohere-transcribe', False, reinstall, 'auto'))
             self.assertIn('Reinstall backend?', [prompt for prompt, _ in asked])
+
+    def test_stale_backend_updates_without_asking(self):
+        result, asked = self._select('cohere-transcribe', ['3', None], confirm=False, stale=True)
+        self.assertEqual(result, ('cohere-transcribe', False, True, 'auto'))
+        self.assertNotIn('Reinstall backend?', [prompt for prompt, _ in asked])
 
     def test_cohere_menu_defaults_to_configured_model(self):
         for setting, entry in ((None, '1'), ('2.0-nano', '2'), ('2.0', '3')):

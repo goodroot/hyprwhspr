@@ -62,7 +62,8 @@ class StartupDependencyCheckTests(unittest.TestCase):
     def test_nix_ignores_previous_installation_state(self):
         state = mock.Mock(side_effect=AssertionError('Nix must not read installer state'))
         with mock.patch.dict(os.environ, {'HYPRWHSPR_INSTALL_METHOD': 'nix'}), \
-                patch_app_global(self.main.hyprwhsprApp, 'get_state', state):
+                patch_app_global(self.main.hyprwhsprApp, 'get_state', state), \
+                mock.patch.object(self._installer(), 'get_state', state):
             self.assertFalse(self.main.hyprwhsprApp._dependencies_changed_since_setup('cpu', None))
             app = self.main.hyprwhsprApp.__new__(self.main.hyprwhsprApp)
             self.assertFalse(app._report_cpu_only_build())
@@ -72,13 +73,19 @@ class StartupDependencyCheckTests(unittest.TestCase):
             'transcription_backend': 'realtime-ws', 'websocket_provider': 'elevenlabs'})
         finder.assert_called_once_with('realtime-ws', 'elevenlabs')
 
+    def _installer(self):
+        """The backend_installer module the isolated app reads."""
+        import sys
+        check = self.main.hyprwhsprApp._dependencies_changed_since_setup
+        return sys.modules[check.__globals__['dependencies_changed_since_setup'].__module__]
+
     def _changed(self, backend, state, fingerprints, env=None):
         """Run the drift check with fake state and one plan fingerprint per variant."""
         plans = {variant: mock.Mock(fingerprint=fp, family=family)
                  for variant, (fp, family) in fingerprints.items()}
-        with patch_app_global(self.main.hyprwhsprApp, 'get_state', lambda key: state.get(key)), \
-                patch_app_global(self.main.hyprwhsprApp, 'resolve_dependency_plan',
-                                 lambda b, p, variant: plans[variant]), \
+        with mock.patch.object(self._installer(), 'get_state', lambda key: state.get(key)), \
+                mock.patch.object(self._installer(), 'resolve_dependency_plan',
+                                  lambda b, p, variant: plans[variant]), \
                 mock.patch.dict('os.environ', env or {}, clear=False):
             if not env:
                 os.environ.pop('HYPRWHSPR_GENERATION', None)
