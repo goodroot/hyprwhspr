@@ -71,6 +71,14 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
         # Ask Scribe to drop fillers, false starts and disfluencies itself
         self.no_verbatim = False
 
+        # Scribe rejected a commit because it had already committed everything:
+        # the committed segments are the whole transcript, and the session close
+        # that follows is expected, not a connection to recover.
+        self._nothing_to_commit = False
+        self._closing_after_rejected_commit = False
+        # Only after stop: mid-recording, a closed session still has audio to carry
+        self._awaiting_final_transcript = False
+
     def configure(self, get_setting):
         super().configure(get_setting)
         self.no_verbatim = get_setting('elevenlabs_no_verbatim', False) is True
@@ -343,10 +351,18 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
 
                 def on_error(error):
                     print(f'[ELEVENLABS] Error: {error}', flush=True)
+                    if isinstance(error, dict) and error.get('message_type') == 'commit_throttled':
+                        with self.lock:
+                            self._nothing_to_commit = True
+                            self._closing_after_rejected_commit = self._awaiting_final_transcript
+                            # Nothing is uncommitted: the auto-commit has nothing to send
+                            self._last_transcript_audio_activity_id = self._audio_activity_id
                     self._transcript_event.set()
 
                 def on_close():
                     with self.lock:
+                        expected = self._closing_after_rejected_commit
+                        self._closing_after_rejected_commit = False
                         was_connected = self.connected
                         self.connected = False
                         self._connection = None
@@ -363,7 +379,10 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
                     idle_for = (now - last_audio) if last_audio else None
                     idle_close = (idle_for is None) or (idle_for > 10.0)
 
-                    if self._should_stay_alive and was_connected and (not idle_close):
+                    if expected:
+                        print('[ELEVENLABS] Session closed after a rejected commit; '
+                              'reconnecting at the next recording', flush=True)
+                    elif self._should_stay_alive and was_connected and (not idle_close):
                         print(
                             '[ELEVENLABS] Connection lost unexpectedly',
                             flush=True,
@@ -512,6 +531,15 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
         self._emit_partial_transcript()
 
     def commit_and_get_text(self, timeout: float = 30.0) -> str:
+        with self.lock:
+            self._awaiting_final_transcript = True
+        try:
+            return self._commit_and_get_text(timeout)
+        finally:
+            with self.lock:
+                self._awaiting_final_transcript = False
+
+    def _commit_and_get_text(self, timeout: float) -> str:
         """
         Commit and wait for transcription result.
 
@@ -549,6 +577,8 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
                     return result
 
             self._transcript_event.clear()
+            with self.lock:
+                self._nothing_to_commit = False
 
             # Best-effort: wait for queued audio to drain before committing.
             # This reduces "missing last words" by ensuring the tail audio was sent.
@@ -582,6 +612,15 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
                     break
 
                 with self.lock:
+                    if self._nothing_to_commit:
+                        self._nothing_to_commit = False
+                        result = self._committed_text_locked()
+                        self._current_transcript = ''
+                        self._committed_segments = []
+                        self.audio_buffer_seconds = 0.0
+                        print(f'[ELEVENLABS] Nothing left to commit; transcript complete ({len(result)} chars)',
+                              flush=True)
+                        return result
                     # The first transcript newer than what we had at stop, or any
                     # transcript at all when there was none.
                     arrived = (self._transcript_generation > existing_generation
