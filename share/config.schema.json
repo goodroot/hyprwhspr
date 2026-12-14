@@ -219,6 +219,37 @@
       "default": 5,
       "description": "Number of candidate sequences tracked during beam search (beam_search only). Higher is more accurate but slower."
     },
+    "llm_cleanup_url": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "OpenAI-compatible endpoint (e.g. a LiteLLM proxy, http://localhost:4000/v1) that cleans each dictation. Off until this and llm_cleanup_model are set."
+    },
+    "llm_cleanup_model": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Model the cleanup endpoint should use. Pick a fast one: the paste waits for it."
+    },
+    "llm_cleanup_api_key_file": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "File holding the cleanup endpoint's API key. Without it, HYPRWHSPR_CLEANUP_API_KEY is used; keyless endpoints need neither."
+    },
+    "llm_cleanup_timeout": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 2.5,
+      "description": "Seconds to wait for the cleanup before pasting the raw transcript."
+    },
+    "llm_cleanup_temperature": {
+      "type": ["number", "null"],
+      "default": 0,
+      "description": "Sampling temperature for the cleanup. null leaves it to the model, for models that accept only their own."
+    },
+    "llm_cleanup_reasoning_effort": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Sent as reasoning_effort. 'none' turns a reasoning model's thinking off where the endpoint supports it: faster, and no reply cut off by thinking."
+    },
     "post_transcription_hook": {
       "type": ["string", "null"],
       "default": null,

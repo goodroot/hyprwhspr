@@ -246,6 +246,9 @@ class RecordingMixin:
             # Write recording status to file for tray script
             self._write_recording_status(True)
 
+            # Handshake with the cleanup endpoint while the user speaks
+            self.text_injector.warm_llm_cleanup()
+
             # Apply this recording's language override, or restore the configured one
             self.whisper_manager.update_realtime_language(language_override)
             

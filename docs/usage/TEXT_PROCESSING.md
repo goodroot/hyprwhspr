@@ -235,6 +235,39 @@ User-provided transform script at an explicit path:
 { "post_transcription_hook": "~/.local/bin/filler-word-coach" }
 ```
 
+### Clean up with a fast LLM
+
+hyprwhspr can send each dictation to a fast model and paste the cleaned result: fillers, false starts and stutters
+removed, punctuation fixed, spoken corrections ("at three, no wait, at four") applied, wording and language kept. It
+speaks the OpenAI `/chat/completions` API, so it works with a [LiteLLM](https://docs.litellm.ai/) proxy, Groq,
+OpenRouter, or a local server.
+
+```jsonc
+{
+    "llm_cleanup_url": "http://localhost:4000/v1",
+    "llm_cleanup_model": "fast-cleanup",
+    "llm_cleanup_api_key_file": "~/.config/hyprwhspr/cleanup.key",  // else $HYPRWHSPR_CLEANUP_API_KEY; omit for keyless
+    "llm_cleanup_reasoning_effort": "none",                          // turn thinking off where supported
+    "llm_cleanup_timeout": 2.5                                       // then the raw text is pasted
+}
+```
+
+- **Speed:** hyprwhspr opens the connection when recording starts and keeps it, so only the model's reply is left
+  when you stop. Pick a small model on a fast host; about half a second is typical, and it hardly grows with length.
+- **Failure costs nothing:** a timeout, an error, a reply cut off at its token budget, or one that looks like an
+  answer rather than a cleanup (far longer or far shorter than the transcript) pastes the raw transcript. The journal
+  says why, under `[CLEANUP]`, with the time each cleanup took.
+- **Order:** cleanup runs after word overrides and filler filtering, and before `post_transcription_hook`.
+- **Short phrases** under four words skip the request.
+- **Reasoning models:** set `llm_cleanup_reasoning_effort` to `none`; thinking spends the same token budget.
+- **Temperature** is 0. Models that accept only their own (some Claude models) need `"llm_cleanup_temperature": null`.
+
+For your own instructions, use `share/hooks/llm-cleanup` as a `post_transcription_hook` instead: it takes the same
+options as flags, plus `--prompt-file`, and starts a fresh connection per dictation.
+
+With ElevenLabs realtime, [`elevenlabs_no_verbatim`](../backends/REALTIME_WEBSOCKET.md) already strips fillers
+server-side at no extra latency; the cleanup adds punctuation, corrections and formatting on top.
+
 Two environment variables are exported to the hook:
 
 - `HYPRWHSPR_MODEL` — the active whisper model

@@ -103,6 +103,14 @@ def build_default_config():
         # receives the transcription; non-empty stdout replaces it.
         # Empty stdout leaves text unchanged (observer-only hooks).
         # Null disables the hook.
+        # Clean each dictation with a fast LLM (OpenAI-compatible endpoint, e.g. a LiteLLM proxy).
+        # Off until llm_cleanup_url and llm_cleanup_model are both set; any failure pastes the raw text.
+        'llm_cleanup_url': None,              # e.g. "http://localhost:4000/v1"
+        'llm_cleanup_model': None,            # model name as the endpoint knows it
+        'llm_cleanup_api_key_file': None,     # file holding the key; else $HYPRWHSPR_CLEANUP_API_KEY
+        'llm_cleanup_timeout': 2.5,           # seconds before the raw text is pasted instead
+        'llm_cleanup_temperature': 0,         # null leaves it to the model (some accept only their own)
+        'llm_cleanup_reasoning_effort': None, # "none" turns a reasoning model's thinking off where supported
         'post_transcription_hook': None,
         'post_transcription_hook_timeout': 5.0,  # Positive timeout in seconds
         'clipboard_behavior': 'restore',  # After a paste: "restore" | "keep" | "clear"
