@@ -54,6 +54,7 @@ def build_default_config():
         'secondary_shortcut': None,  # Optional secondary hotkey for language-specific recording (e.g., "SUPER+ALT+I")
         'secondary_language': None,  # Language code for secondary shortcut (e.g., "it", "en", "fr", etc.)
         'cancel_shortcut': None,  # Optional shortcut to cancel recording and discard audio (e.g., "SUPER+ESCAPE")
+        'hyprland_cancel_key': None,  # Hyprland: key bound only while recording to cancel it (e.g., "escape")
         'recording_mode': 'toggle',  # 'toggle' | 'push_to_talk' | 'auto' | 'continuous' (auto-paste on silence)
         'continuous_silence_seconds': 2.0,  # Seconds of silence before auto-pasting in continuous mode
         'continuous_silence_threshold': 0,  # RMS silence threshold; 0 = auto-calibrate from noise floor at session start

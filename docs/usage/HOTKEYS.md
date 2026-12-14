@@ -72,6 +72,18 @@ Bail out of an accidental recording — discards the audio and plays the error s
 
 Works in all recording modes; **in long-form mode it discards all accumulated segments and resets the session to idle.**
 
+On Hyprland, a plain key can cancel instead, and it is taken only while you record:
+
+```jsonc
+{
+    "hyprland_cancel_key": "escape"  // default: null = disabled
+}
+```
+
+hyprwhspr binds the key when recording starts and unbinds it when recording stops, so Escape keeps working in
+every app the rest of the time. If you already bind that key yourself (outside a submap), hyprwhspr leaves your bind
+alone and logs that it did. This works with `external_bindings` too.
+
 You can also cancel without a dedicated shortcut:
 
 ```bash

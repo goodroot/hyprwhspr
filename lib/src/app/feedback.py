@@ -470,6 +470,9 @@ class FeedbackMixin:
 
     def _write_recording_status(self, is_recording):
         """Write recording status to file for tray script"""
+        cancel_key = getattr(self, '_hyprland_cancel_key', None)
+        if cancel_key is not None:
+            cancel_key.set_active(is_recording)
         try:
             RECORDING_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
 

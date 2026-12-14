@@ -53,6 +53,11 @@
       "default": null,
       "description": "Optional shortcut to cancel recording and discard audio without transcribing (e.g., 'SUPER+ESCAPE')"
     },
+    "hyprland_cancel_key": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Hyprland only: a key (e.g. 'escape') bound while a recording runs, so pressing it cancels and discards the audio. Unbound the rest of the time; a bind of your own on that key is left alone."
+    },
     "recording_mode": {
       "type": "string",
       "enum": ["toggle", "push_to_talk", "auto", "continuous", "long_form"],

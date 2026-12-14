@@ -126,6 +126,7 @@ class hyprwhsprApp(RecordingMixin, ShortcutsMixin, SilenceMixin, FeedbackMixin, 
         self.global_shortcuts = None
         self.secondary_shortcuts = None
         self._cancel_shortcuts = None
+        self._hyprland_cancel_key = None
 
         # Application state
         self.is_recording = False
@@ -309,6 +310,7 @@ class hyprwhsprApp(RecordingMixin, ShortcutsMixin, SilenceMixin, FeedbackMixin, 
 
         # Set up global shortcuts (needed for headless operation)
         self._setup_global_shortcuts()
+        self._setup_hyprland_cancel_key()
 
         # Publish the system tray icon
         self._setup_tray_icon()
@@ -518,6 +520,7 @@ class hyprwhsprApp(RecordingMixin, ShortcutsMixin, SilenceMixin, FeedbackMixin, 
 
             # Stop cancel shortcut
             cleanup_step("stop cancel shortcut", lambda: call_optional('_cancel_shortcuts', 'stop'))
+            cleanup_step("unbind Hyprland cancel key", lambda: call_optional('_hyprland_cancel_key', 'close'))
 
             # Prevent a long-form autosave callback from racing shutdown.
             cleanup_step("stop long-form timer", self._longform.stop_auto_save_timer)
