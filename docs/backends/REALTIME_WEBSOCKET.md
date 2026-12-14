@@ -133,10 +133,14 @@ Uses native 16kHz audio (no resampling) and auto-reconnects on connection drops.
     "transcription_backend": "realtime-ws",
     "websocket_provider": "elevenlabs",
     "websocket_model": "scribe_v2_realtime",
+    "elevenlabs_no_verbatim": false,     // true: Scribe drops "um", "uh", false starts and stutters
     "realtime_timeout": 30,              // Advanced: seconds to wait after stop for final transcript
     "realtime_buffer_max_seconds": 5     // Advanced: max unsent audio backlog (seconds) before dropping old chunks
 }
 ```
+
+`elevenlabs_no_verbatim` sends Scribe's `no_verbatim` option, so fillers and false starts never reach the transcript.
+`filter_filler_words` removes only the words in `filler_words` after the fact; the two can run together.
 
 ## Deepgram Nova-3
 

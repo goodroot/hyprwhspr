@@ -448,6 +448,11 @@
       "default": false,
       "description": "Experimental: type words while you speak. Needs an append_only model."
     },
+    "elevenlabs_no_verbatim": {
+      "type": "boolean",
+      "default": false,
+      "description": "ElevenLabs realtime: ask Scribe to drop filler words, false starts and disfluencies."
+    },
     "websocket_live_text": {
       "type": ["string", "null"],
       "enum": ["none", "revisable", "append_only", null],

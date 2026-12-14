@@ -65,6 +65,13 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
         # Reconnection (base holds attempt counters/delays and guard flags)
         self._should_stay_alive = False  # Set True after connect, False on close()
 
+        # Ask Scribe to drop fillers, false starts and disfluencies itself
+        self.no_verbatim = False
+
+    def configure(self, get_setting):
+        super().configure(get_setting)
+        self.no_verbatim = get_setting('elevenlabs_no_verbatim', False) is True
+
     def _transport_ready(self) -> bool:
         return bool(self.connected and self._connection)
 
@@ -277,6 +284,8 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
 
                 if self.language:
                     options['language_code'] = self.language
+                if self.no_verbatim:
+                    options['no_verbatim'] = True
 
                 connection = await self._elevenlabs.speech_to_text.realtime.connect(
                     options
