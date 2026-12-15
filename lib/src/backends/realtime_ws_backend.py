@@ -576,6 +576,7 @@ class RealtimeWsBackend(TranscriptionBackend):
             # A cancelled recording's reconnect still owns the client
             self._last_connect_failure = 'connecting'
             return None
+        self._reconnecting_stream = None
 
         client = self._realtime_client
         if client:

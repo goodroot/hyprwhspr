@@ -142,6 +142,14 @@ class ReconnectingStreamTests(unittest.TestCase):
         self.assertTrue(_wait_for(lambda: len(self.transport.audio_values()) == 4))
         self.assertEqual(self.transport.audio_values(), [0.1, 0.2, 0.3, 0.4])
 
+    def test_next_recording_drops_the_settled_stream(self):
+        callback = self.start()
+        self.transport.gate.set()
+        self.assertTrue(callback.settled.wait(2))
+
+        self.assertIs(self.backend.get_streaming_callback(), self.backend._realtime_streaming_callback)
+        self.assertIsNone(self.backend._reconnecting_stream)
+
     def test_held_audio_is_capped_like_the_client_queue(self):
         self.client.set_max_buffer_seconds(1.0)
         callback = self.start()
