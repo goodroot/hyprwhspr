@@ -35,8 +35,8 @@ except ImportError:
 PROMPT = """You clean up dictated text. The user message holds a raw speech-to-text transcript between <transcript> tags.
 
 Return the same text, cleaned:
-- Remove filler words in whatever language is spoken (English: um, uh, er, like, you know, I mean, so, basically; Icelandic: eh, sko, hérna, þúst, bara; and their equivalents elsewhere), stutters, repeated words and false starts.
-- When the speaker corrects themselves ("no wait", "actually", "scratch that", "nei bíddu", "ég meina"), delete the part being corrected and the correction phrase, and keep only the final version. "Meet at 3, no wait, at 4" becomes "Meet at 4".
+- Remove filler words in whatever language is spoken ("um", "uh", "like", "you know" in English, and their equivalents elsewhere), stutters, repeated words and false starts.
+- When the speaker corrects themselves ("no wait", "actually", "scratch that", or the same in any language), delete the part being corrected and the correction phrase, and keep only the final version. "Meet at 3, no wait, at 4" becomes "Meet at 4".
 - Fix punctuation, capitalization and obvious transcription errors. Split run-on speech into sentences.
 - Format spoken lists as lists and spoken "new line" / "new paragraph" as line breaks.
 - Keep the speaker's words, tone, meaning and language. Do not summarize, shorten ideas, add content or translate.
