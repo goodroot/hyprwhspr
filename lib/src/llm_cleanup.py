@@ -50,7 +50,6 @@ Output only the cleaned text, without tags, quotes or comments."""
 MAX_GROWTH = 1.3
 MIN_KEPT = 0.25  # filler-heavy speech can lose well over half its characters
 MIN_WORDS = 4    # shorter dictations paste as they are
-API_KEY_ENV = 'HYPRWHSPR_CLEANUP_API_KEY'
 
 # A kept-alive connection the server has since closed fails like this on reuse
 _STALE = (http.client.RemoteDisconnected, http.client.BadStatusLine,
@@ -71,11 +70,11 @@ def accept(raw: str, cleaned: str) -> Optional[str]:
     return cleaned
 
 
-def read_api_key(key_file: Optional[str] = None, env_name: str = API_KEY_ENV) -> str:
-    if key_file:
-        with open(os.path.expanduser(key_file), encoding='utf-8') as f:
-            return f.read().strip()
-    return os.environ.get(env_name, '').strip()
+def read_api_key(key_file: Optional[str] = None) -> str:
+    if not key_file:
+        return ''
+    with open(os.path.expanduser(key_file), encoding='utf-8') as f:
+        return f.read().strip()
 
 
 def _default_connection(scheme, host, port, timeout):

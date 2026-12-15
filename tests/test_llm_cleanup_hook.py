@@ -3,13 +3,12 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import io
-import os
 import socket
 import stat
 import sys
+import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
@@ -55,12 +54,14 @@ class LlmCleanupHookTests(unittest.TestCase):
 
     def test_options_reach_the_request(self):
         server = FakeServer(ok())
-        with mock.patch.dict(os.environ, {'HYPRWHSPR_CLEANUP_API_KEY': 'sk-env'}):
-            run(RAW, server, '--url', 'http://localhost:4000/v1/', '--temperature', 'default',
-                '--reasoning-effort', 'none')
+        with tempfile.TemporaryDirectory() as tmp:
+            key_file = Path(tmp) / 'cleanup.key'
+            key_file.write_text('sk-file\n')
+            run(RAW, server, '--url', 'http://localhost:4000/v1/', '--api-key-file', str(key_file),
+                '--temperature', 'default', '--reasoning-effort', 'none')
         _, path, body, headers = server.requests[0]
         self.assertEqual(path, '/v1/chat/completions')
-        self.assertEqual(headers['Authorization'], 'Bearer sk-env')
+        self.assertEqual(headers['Authorization'], 'Bearer sk-file')
         self.assertNotIn('temperature', body)
         self.assertEqual(body['reasoning_effort'], 'none')
 

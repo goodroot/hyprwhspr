@@ -27,13 +27,11 @@ llm_cleanup.log = lambda message: print(message, file=sys.stderr, flush=True)
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--url', default=os.environ.get('HYPRWHSPR_CLEANUP_URL', 'http://localhost:4000/v1'),
+    parser.add_argument('--url', default='http://localhost:4000/v1',
                         help='OpenAI-compatible base URL (…/v1) or full …/chat/completions URL')
-    parser.add_argument('--model', default=os.environ.get('HYPRWHSPR_CLEANUP_MODEL'),
+    parser.add_argument('--model',
                         help='model name as the endpoint knows it')
     parser.add_argument('--api-key-file', help='file holding the API key')
-    parser.add_argument('--api-key-env', default=llm_cleanup.API_KEY_ENV,
-                        help='environment variable holding the API key')
     parser.add_argument('--timeout', type=float, default=3.0,
                         help='seconds to wait for the reply; keep it below post_transcription_hook_timeout')
     parser.add_argument('--min-words', type=int, default=llm_cleanup.MIN_WORDS,
@@ -61,7 +59,7 @@ def main(argv=None, stdin=None, connection_factory=None):
     options = {} if connection_factory is None else {'connection_factory': connection_factory}
     cleaner = llm_cleanup.LlmCleaner(
         args.url, args.model,
-        api_key=llm_cleanup.read_api_key(args.api_key_file, args.api_key_env),
+        api_key=llm_cleanup.read_api_key(args.api_key_file),
         timeout=args.timeout,
         temperature=None if args.temperature == 'default' else float(args.temperature),
         reasoning_effort=args.reasoning_effort,

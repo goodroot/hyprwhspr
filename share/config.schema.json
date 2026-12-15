@@ -232,7 +232,7 @@
     "llm_cleanup_api_key_file": {
       "type": ["string", "null"],
       "default": null,
-      "description": "File holding the cleanup endpoint's API key. Without it, HYPRWHSPR_CLEANUP_API_KEY is used; keyless endpoints need neither."
+      "description": "File holding the cleanup endpoint's API key. Omit for keyless endpoints."
     },
     "llm_cleanup_timeout": {
       "type": "number",

@@ -246,7 +246,7 @@ OpenRouter, or a local server.
 {
     "llm_cleanup_url": "http://localhost:4000/v1",
     "llm_cleanup_model": "fast-cleanup",
-    "llm_cleanup_api_key_file": "~/.config/hyprwhspr/cleanup.key",  // else $HYPRWHSPR_CLEANUP_API_KEY; omit for keyless
+    "llm_cleanup_api_key_file": "~/.config/hyprwhspr/cleanup.key",  // omit for keyless endpoints
     "llm_cleanup_reasoning_effort": "none",                          // turn thinking off where supported
     "llm_cleanup_timeout": 2.5                                       // then the raw text is pasted
 }
