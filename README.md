@@ -98,25 +98,32 @@ cd hyprwhspr
 
 #### Nix and NixOS (beta)
 
-Use the [Nix flake and NixOS module](docs/integrations/NIX.md) for x86_64 Linux
-with Cohere Transcribe 2.0 Nano on CPU for new configurations, plus Whisper.cpp CPU.
+Use the [Nix flake and NixOS module](docs/integrations/NIX.md) for x86_64 Linux with Cohere Transcribe 2.0 Nano on CPU.
 
 ### Setup
 
-Choose your backend and desktop integrations. If the installer hasn't already
-walked you through setup, run:
+Choose your backend and desktop integrations. 
+
+If the installer hasn't already walked you through setup, run:
 
 ```bash
 # choose your options
 hyprwhspr setup
 
-# use Cohere with automatic model selection
+# OR use Cohere with automatic model selection
 hyprwhspr setup auto
 ```
 
-`hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. See [Cohere Transcribe](docs/backends/COHERE_TRANSCRIBE.md) for model and memory details.
+`hyprwhspr setup auto` installs either: 
 
-Nix starts new configurations with Nano on CPU. Run `hyprwhspr config init` then `hyprwhspr model download` before first use (~0.9 GB download; ~1.8 GB CPU RAM for weights plus inference overhead). Existing configurations are preserved; explicitly edit the backend, model, and device to migrate. See [Nix setup](docs/integrations/NIX.md#first-run) for migration and the explicit full 2.0 CPU option.
+* Cohere Transcribe 2.0: Nano for CPU dictation
+* The full model if it detects a NVIDIA card with at least 6 GB of total VRAM
+
+> See [Cohere Transcribe](docs/backends/COHERE_TRANSCRIBE.md) for model and memory details.
+
+Nix starts new configurations with Nano on CPU.  
+
+> See [Nix setup](docs/integrations/NIX.md#first-run) for migration and the explicit full 2.0 CPU option.
 
 ### First use
 
@@ -188,12 +195,16 @@ All of it at **[hyprwhspr.com/docs](https://hyprwhspr.com/docs/)**, or here:
 
 ## Contributing
 
-Have a bug report or an idea? [Start an issue](https://github.com/goodroot/hyprwhspr/issues/new/choose) before opening a pull request so we can agree on the approach.
-GitHub stars and AUR votes help others find the project, too.
+Have a bug report or an idea? 
+
+[Start an issue](https://github.com/goodroot/hyprwhspr/issues/new/choose) before a PR so we can agree on the approach.
+
+GitHub stars and AUR votes help others find the project, too!
 
 ### Development setup
 
 Install the system dependencies (see the manual install above) and [configure Parakeet and its model](docs/backends/PARAKEET.md) for this example.
+
 Stop the installed service before running your checkout: `systemctl --user stop hyprwhspr.service`.
 
 ```bash
@@ -205,7 +216,9 @@ pip install -r requirements-onnx-asr.txt
 ./bin/hyprwhspr
 ```
 
-An activated venv inside the checkout runs both the app and CLI. Use the requirements file for your backend if you choose a different model.
+An activated venv inside the checkout runs both the app and CLI. 
+
+Use the requirements file for your backend if you choose a different model.
 
 ## License
 
