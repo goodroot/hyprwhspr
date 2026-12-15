@@ -42,9 +42,25 @@ def load_model(model, quantization='int8', use_vad=True, *, vad_batch_size=1, of
     # segments to the longest and runs them together; a 2-minute dictation then
     # peaks near 4 GB, which ONNX Runtime's arena keeps until unload (#302).
     # Batching is only faster on long GPU recordings, by roughly 10%.
-    vad_model = (loaded.with_vad(onnx_asr.load_vad('silero'), batch_size=vad_batch_size)
-                 if use_vad else None)
+    vad_model = _with_vad(loaded, onnx_asr.load_vad('silero'), vad_batch_size) if use_vad else None
     return loaded, vad_model
+
+
+def _with_vad(loaded, vad, batch_size):
+    try:
+        return loaded.with_vad(vad, batch_size=batch_size)
+    except TypeError:
+        # onnx-asr 0.13 takes the batch size per recognize() call (#322).
+        return _BatchedVad(loaded.with_vad(vad), batch_size)
+
+
+class _BatchedVad:
+    def __init__(self, model, batch_size):
+        self._model = model
+        self._batch_size = batch_size
+
+    def recognize(self, *args, **kwargs):
+        return self._model.recognize(*args, batch_size=self._batch_size, **kwargs)
 
 
 def active_provider(model):

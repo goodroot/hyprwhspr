@@ -45,6 +45,27 @@ class OnnxAsrVadRoutingTests(unittest.TestCase):
                               (None, 1), (True, 1), (float('nan'), 1), (float('inf'), 1)):
             self.assertEqual(clean_vad_batch_size(raw), expected, raw)
 
+    def test_vad_batch_size_moves_to_recognize_on_onnx_asr_0_13(self):
+        import sys
+        from unittest.mock import Mock, patch
+        if str(ROOT / 'lib' / 'src') not in sys.path:
+            sys.path.insert(0, str(ROOT / 'lib' / 'src'))
+        from onnx_model import load_model
+        runtime = Mock()
+        adapter = Mock()
+
+        def with_vad(vad, **kwargs):
+            if kwargs:
+                raise TypeError('Pass batch_size and vad_batch_size to recognize(), not with_vad().')
+            return adapter
+
+        runtime.load_model.return_value.with_vad.side_effect = with_vad
+        with patch.dict(sys.modules, {'onnx_asr': runtime}):
+            _, vad = load_model('custom', use_vad=True, vad_batch_size=2)
+        audio = object()
+        self.assertIs(vad.recognize(audio, sample_rate=16000), adapter.recognize.return_value)
+        adapter.recognize.assert_called_once_with(audio, batch_size=2, sample_rate=16000)
+
     def test_active_provider_reads_the_session_and_never_raises(self):
         import sys
         import types
