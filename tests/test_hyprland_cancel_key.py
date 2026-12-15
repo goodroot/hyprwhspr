@@ -72,6 +72,16 @@ class HyprlandCancelKeyTests(unittest.TestCase):
                 settle(key)
                 self.assertEqual(hyprland.ours(), [])
 
+    def test_repeat_status_write_starts_no_worker(self):
+        hyprland = FakeHyprland()
+        key = self.make(hyprland)
+        key.set_active(False)
+        settle(key)
+        hyprland.calls.clear()
+        key.set_active(False)
+        self.assertIsNone(key._worker)
+        self.assertEqual(hyprland.calls, [])
+
     def test_user_bind_on_key_is_never_replaced_or_removed(self):
         user_bind = {'key': 'Escape', 'modmask': 0, 'submap': '', 'description': ''}
         hyprland = FakeHyprland(binds=[user_bind])

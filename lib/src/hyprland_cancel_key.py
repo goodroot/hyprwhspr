@@ -54,7 +54,7 @@ class HyprlandCancelKey:
     def set_active(self, active: bool) -> None:
         with self._lock:
             self._want = bool(active)
-            if self._worker is None:
+            if self._worker is None and self._bound != self._want:
                 self._worker = threading.Thread(target=self._converge, daemon=True)
                 self._worker.start()
 
