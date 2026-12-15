@@ -466,12 +466,7 @@ class RecordingMixin:
             self._start_settled.set()
 
     def _await_realtime_link(self, streaming_callback, session):
-        """Hold the start while the realtime client reconnects behind open capture.
-
-        True when the link is up (or was never down). False when this start is
-        over: a stop or cancel took the recording (it owns teardown), or the
-        reconnect failed, which ends the recording here like a refused start.
-        """
+        """Wait out a reconnect behind open capture; False when a stop, cancel or failure ended the start."""
         settled = getattr(streaming_callback, 'settled', None)
         if settled is None:
             return True

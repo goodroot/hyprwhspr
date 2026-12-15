@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 """Clean a dictation with a fast LLM: a hyprwhspr post_transcription_hook.
 
-The service does this itself, with a kept-open connection, through the
-llm_cleanup_* settings; prefer those. This hook is for running the cleanup
-elsewhere in a pipeline or with your own instructions (--prompt-file).
-
-Reads the transcript on stdin and prints the cleaned text. Every failure exits
-non-zero with nothing on stdout, and hyprwhspr then pastes the raw transcript.
+Prints the cleaned text, or nothing on failure so the raw text pastes.
 
     "post_transcription_hook": "/usr/lib/hyprwhspr/share/hooks/llm-cleanup --url http://localhost:4000/v1 --model fast-cleanup --reasoning-effort none",
     "post_transcription_hook_timeout": 4

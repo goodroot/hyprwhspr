@@ -1,15 +1,4 @@
-"""
-A Hyprland key that cancels a recording, bound only while one runs.
-
-A plain key such as Escape cannot be bound for good: every app would lose it.
-So the service binds it when recording starts and unbinds it when recording
-ends. The bind carries DESCRIPTION, which is how a bind this service left
-behind (a crash mid-recording) is told apart from one the user made: ours is
-removed at start, theirs is never touched.
-
-Lua configs (Hyprland 0.55+) accept only `hyprctl eval`; hyprlang configs only
-`hyprctl keyword`. Each change tries eval first and falls back to keyword.
-"""
+"""A Hyprland key bound only while recording; DESCRIPTION marks our bind. Lua configs take eval, hyprlang keyword."""
 
 import json
 import shlex
@@ -67,9 +56,7 @@ class HyprlandCancelKey:
             worker.join(timeout=HYPRCTL_TIMEOUT * 3)
 
     def _converge(self):
-        # One hyprctl action per pass. A failed bind or unbind is not retried
-        # until the state is asked to change again: a user bind on the key, or
-        # no Hyprland, will not fix itself mid-recording.
+        # A failed step waits for the next state change, not a retry
         while True:
             with self._lock:
                 want, bound = self._want, self._bound

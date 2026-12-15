@@ -40,15 +40,7 @@ from .base import TranscriptionBackend
 
 
 class _ReconnectingStream:
-    """Streaming callback for a recording that starts while its client reconnects.
-
-    connecting -> live: held chunks reach the client in capture order, later ones pass through
-    connecting -> failed: chunks are dropped; the recording start reports the failure
-    any -> discarded: the recording was cancelled; nothing more reaches the client
-
-    Held audio is capped like the client's own queue: past max_buffer_seconds
-    the oldest chunks go.
-    """
+    """Holds capture while the client reconnects, then flushes it in order; capped like the client queue."""
 
     def __init__(self, client, open_session: Callable[[], bool]):
         self._client = client
@@ -562,15 +554,7 @@ class RealtimeWsBackend(TranscriptionBackend):
         return self._last_connect_failure
 
     def _recording_callback(self) -> Optional[Callable]:
-        """The streaming callback for a new recording, or None when realtime can't take one.
-
-        Single recovery entry point for the three states a client can be in.
-        Connected: cleared and used as is. Disconnected (idle close, or a used
-        one-stream session): capture starts at once while the client reconnects,
-        and a _ReconnectingStream holds the audio until the link settles. Gone
-        entirely (close_realtime_connection() on a failure or suspend): rebuilt
-        here, since nothing outside the resume path does.
-        """
+        """Callback for a new recording: as is, behind a reconnect, or after a rebuild; None if none can start."""
         previous = self._reconnecting_stream
         if previous is not None and not previous.settled.wait(self.RECONNECT_SETTLE_SECS):
             # A cancelled recording's reconnect still owns the client

@@ -68,15 +68,11 @@ class ElevenLabsRealtimeClient(RealtimeAudioClientBase):
         # Reconnection (base holds attempt counters/delays and guard flags)
         self._should_stay_alive = False  # Set True after connect, False on close()
 
-        # Ask Scribe to drop fillers, false starts and disfluencies itself
         self.no_verbatim = False
 
-        # Scribe rejected a commit because it had already committed everything:
-        # the committed segments are the whole transcript, and the session close
-        # that follows is expected, not a connection to recover.
+        # commit_throttled: everything is committed, and the close that follows is expected
         self._nothing_to_commit = False
         self._closing_after_rejected_commit = False
-        # Only after stop: mid-recording, a closed session still has audio to carry
         self._awaiting_final_transcript = False
 
     def configure(self, get_setting):
