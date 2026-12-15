@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Clean a dictation with a fast LLM: a hyprwhspr post_transcription_hook.
+
+Prints the cleaned text, or nothing on failure so the raw text pastes.
+
+    "post_transcription_hook": "/usr/lib/hyprwhspr/share/hooks/llm-cleanup --url http://localhost:4000/v1 --model fast-cleanup --reasoning-effort none",
+    "post_transcription_hook_timeout": 4
+"""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lib' / 'src'))
+
+import llm_cleanup  # noqa: E402
+
+# stdout is the text hyprwhspr pastes: diagnostics go to stderr
+llm_cleanup.log = lambda message: print(message, file=sys.stderr, flush=True)
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--url', default='http://localhost:4000/v1',
+                        help='OpenAI-compatible base URL (…/v1) or full …/chat/completions URL')
+    parser.add_argument('--model',
+                        help='model name as the endpoint knows it')
+    parser.add_argument('--api-key-file', help='file holding the API key')
+    parser.add_argument('--timeout', type=float, default=3.0,
+                        help='seconds to wait for the reply; keep it below post_transcription_hook_timeout')
+    parser.add_argument('--min-words', type=int, default=llm_cleanup.MIN_WORDS,
+                        help='shorter transcripts are pasted as they are')
+    parser.add_argument('--prompt-file', help='replace the built-in instructions')
+    parser.add_argument('--temperature', default='0',
+                        help="sampling temperature; 'default' leaves it to the model (some accept only their own)")
+    parser.add_argument('--reasoning-effort',
+                        help="sent as reasoning_effort; 'none' turns a reasoning model's thinking off where supported")
+    return parser.parse_args(argv)
+
+
+def main(argv=None, stdin=None, connection_factory=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    raw = (sys.stdin if stdin is None else stdin).read().strip()
+    if len(raw.split()) < args.min_words:
+        return 0  # empty stdout: hyprwhspr keeps the text
+    if not args.model:
+        print('llm-cleanup: --model is required', file=sys.stderr)
+        return 2
+    prompt = llm_cleanup.PROMPT
+    if args.prompt_file:
+        with open(os.path.expanduser(args.prompt_file), encoding='utf-8') as f:
+            prompt = f.read()
+    options = {} if connection_factory is None else {'connection_factory': connection_factory}
+    cleaner = llm_cleanup.LlmCleaner(
+        args.url, args.model,
+        api_key=llm_cleanup.read_api_key(args.api_key_file),
+        timeout=args.timeout,
+        temperature=None if args.temperature == 'default' else float(args.temperature),
+        reasoning_effort=args.reasoning_effort,
+        prompt=prompt,
+        min_words=args.min_words,
+        **options,
+    )
+    cleaned = cleaner.clean(raw)
+    if cleaned is None:
+        return 1  # the reason is on stderr; hyprwhspr keeps the text
+    sys.stdout.write(cleaned)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

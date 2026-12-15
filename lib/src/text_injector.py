@@ -55,6 +55,17 @@ except ImportError:
     )
 
 
+try:
+    from .llm_cleanup import cleaner_from_settings
+except ImportError:
+    from llm_cleanup import cleaner_from_settings
+
+LLM_CLEANUP_SETTINGS = (
+    'llm_cleanup_url', 'llm_cleanup_model', 'llm_cleanup_api_key_file',
+    'llm_cleanup_timeout', 'llm_cleanup_temperature', 'llm_cleanup_reasoning_effort',
+)
+
+
 class _LazyPyperclip:
     """Load the optional fallback only when native clipboard tools are absent."""
 
@@ -1878,6 +1889,7 @@ except Exception:
         if not processed_text:
             log("No text to inject (empty after preprocessing)")
             return InjectionOutcome.SKIPPED
+        processed_text = self._clean_with_llm(processed_text)
         hook_result = self._run_post_transcription_hook(processed_text)
         if hook_result.outcome == _PostTranscriptionHookOutcome.CONSUME:
             return InjectionOutcome.CONSUMED
@@ -1930,6 +1942,34 @@ except Exception:
         """
         return preprocess_text(text, self.config_manager, context=context,
                                continuation=continuation)
+
+    def _llm_cleaner(self):
+        """The cleaner for the current llm_cleanup_* settings; rebuilt only when they change."""
+        if not self.config_manager:
+            return None
+        lock = self.__dict__.setdefault('_llm_cleaner_lock', threading.Lock())
+        signature = tuple(repr(self.config_manager.get_setting(key, None)) for key in LLM_CLEANUP_SETTINGS)
+        with lock:
+            if signature != getattr(self, '_llm_cleaner_signature', None):
+                previous = getattr(self, '_llm_cleaner_instance', None)
+                if previous is not None:
+                    previous.close()
+                self._llm_cleaner_instance = cleaner_from_settings(self.config_manager.get_setting)
+                self._llm_cleaner_signature = signature
+            return self._llm_cleaner_instance
+
+    def warm_llm_cleanup(self) -> None:
+        """Open the cleanup connection while the user is still speaking."""
+        cleaner = self._llm_cleaner()
+        if cleaner is not None:
+            cleaner.warm()
+
+    def _clean_with_llm(self, text: str) -> str:
+        """llm_cleanup_* cleanup of `text`; the text as it was when off or on any failure."""
+        cleaner = self._llm_cleaner()
+        if cleaner is None:
+            return text
+        return cleaner.clean(text) or text
 
     def _run_post_transcription_hook(self, text: str) -> _PostTranscriptionHookResult:
         """Run the user's post_transcription_hook shell command.

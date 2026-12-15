@@ -53,6 +53,11 @@
       "default": null,
       "description": "Optional shortcut to cancel recording and discard audio without transcribing (e.g., 'SUPER+ESCAPE')"
     },
+    "hyprland_cancel_key": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Hyprland only. A key, such as 'escape', that cancels a recording. Bound only while recording. Your own bind on it wins."
+    },
     "recording_mode": {
       "type": "string",
       "enum": ["toggle", "push_to_talk", "auto", "continuous", "long_form"],
@@ -213,6 +218,37 @@
       "minimum": 1,
       "default": 5,
       "description": "Number of candidate sequences tracked during beam search (beam_search only). Higher is more accurate but slower."
+    },
+    "llm_cleanup_url": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "OpenAI-compatible endpoint that cleans each dictation, such as http://localhost:4000/v1. Off until this and llm_cleanup_model are set."
+    },
+    "llm_cleanup_model": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Model the cleanup endpoint runs. Pick a fast one. The paste waits for it."
+    },
+    "llm_cleanup_api_key_file": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "File holding the cleanup endpoint's API key. Omit for keyless endpoints."
+    },
+    "llm_cleanup_timeout": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "default": 2.5,
+      "description": "Seconds to wait for the cleanup. Past this, the raw text pastes."
+    },
+    "llm_cleanup_temperature": {
+      "type": ["number", "null"],
+      "default": 0,
+      "description": "Sampling temperature for the cleanup. null for models that pick their own."
+    },
+    "llm_cleanup_reasoning_effort": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Sent as reasoning_effort. 'none' makes reasoning models answer faster."
     },
     "post_transcription_hook": {
       "type": ["string", "null"],
@@ -447,6 +483,11 @@
       "type": "boolean",
       "default": false,
       "description": "Experimental: type words while you speak. Needs an append_only model."
+    },
+    "elevenlabs_no_verbatim": {
+      "type": "boolean",
+      "default": false,
+      "description": "ElevenLabs realtime: Scribe drops fillers and false starts."
     },
     "websocket_live_text": {
       "type": ["string", "null"],

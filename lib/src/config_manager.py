@@ -54,6 +54,7 @@ def build_default_config():
         'secondary_shortcut': None,  # Optional secondary hotkey for language-specific recording (e.g., "SUPER+ALT+I")
         'secondary_language': None,  # Language code for secondary shortcut (e.g., "it", "en", "fr", etc.)
         'cancel_shortcut': None,  # Optional shortcut to cancel recording and discard audio (e.g., "SUPER+ESCAPE")
+        'hyprland_cancel_key': None,  # Hyprland: cancels while recording, e.g. "escape"
         'recording_mode': 'toggle',  # 'toggle' | 'push_to_talk' | 'auto' | 'continuous' (auto-paste on silence)
         'continuous_silence_seconds': 2.0,  # Seconds of silence before auto-pasting in continuous mode
         'continuous_silence_threshold': 0,  # RMS silence threshold; 0 = auto-calibrate from noise floor at session start
@@ -102,6 +103,13 @@ def build_default_config():
         # receives the transcription; non-empty stdout replaces it.
         # Empty stdout leaves text unchanged (observer-only hooks).
         # Null disables the hook.
+        # LLM cleanup: off until url and model are set
+        'llm_cleanup_url': None,              # e.g. "http://localhost:4000/v1"
+        'llm_cleanup_model': None,            # model name as the endpoint knows it
+        'llm_cleanup_api_key_file': None,     # file holding the key; omit for keyless endpoints
+        'llm_cleanup_timeout': 2.5,           # then the raw text pastes
+        'llm_cleanup_temperature': 0,         # null: the model's own
+        'llm_cleanup_reasoning_effort': None, # "none": reasoning models answer faster
         'post_transcription_hook': None,
         'post_transcription_hook_timeout': 5.0,  # Positive timeout in seconds
         'clipboard_behavior': 'restore',  # After a paste: "restore" | "keep" | "clear"
@@ -160,6 +168,7 @@ def build_default_config():
         'websocket_session_format': None,  # Custom openai-realtime: 'nested' (GA) | 'flat' (NeMo-Speech.cpp)
         'websocket_live_text': None,       # Custom endpoints: 'none' | 'revisable' | 'append_only'
         'realtime_live_typing': False,     # Type append-only live text while speaking
+        'elevenlabs_no_verbatim': False,   # Scribe drops fillers and false starts
         'realtime_timeout': 30,            # Completion timeout (seconds)
         'realtime_buffer_max_seconds': 5,  # Max buffer before dropping chunks
         'realtime_mode': 'transcribe',      # 'transcribe' (speech-to-text) or 'converse' (voice-to-AI)

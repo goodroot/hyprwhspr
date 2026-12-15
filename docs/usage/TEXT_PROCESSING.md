@@ -235,6 +235,30 @@ User-provided transform script at an explicit path:
 { "post_transcription_hook": "~/.local/bin/filler-word-coach" }
 ```
 
+### Clean up with an LLM
+
+Send each dictation to a fast model before it pastes.
+It drops fillers and false starts, applies spoken corrections, and fixes punctuation.
+Any OpenAI-compatible endpoint works: LiteLLM, Groq, OpenRouter, or a local server.
+
+```jsonc
+{
+    "llm_cleanup_url": "http://localhost:4000/v1",
+    "llm_cleanup_model": "fast-cleanup",
+    "llm_cleanup_api_key_file": "~/.config/hyprwhspr/cleanup.key",  // omit for keyless endpoints
+    "llm_cleanup_reasoning_effort": "none",                          // reasoning models answer faster
+    "llm_cleanup_timeout": 2.5                                       // past this, the raw text pastes
+}
+```
+
+- The connection opens as you start speaking. Only the reply remains when you stop.
+- A timeout, an error or an odd reply pastes the raw text. The journal says why.
+- Cleanup runs after word overrides and filler filtering, before `post_transcription_hook`.
+- Under four words, nothing is sent.
+- Set `llm_cleanup_temperature` to `null` for models that pick their own.
+
+For your own prompt, use the shipped `share/hooks/llm-cleanup --prompt-file <file>` as the `post_transcription_hook`.
+
 Two environment variables are exported to the hook:
 
 - `HYPRWHSPR_MODEL` — the active whisper model

@@ -246,6 +246,9 @@ class RecordingMixin:
             # Write recording status to file for tray script
             self._write_recording_status(True)
 
+            # Handshake with the cleanup endpoint while the user speaks
+            self.text_injector.warm_llm_cleanup()
+
             # Apply this recording's language override, or restore the configured one
             self.whisper_manager.update_realtime_language(language_override)
             
@@ -402,7 +405,11 @@ class RecordingMixin:
                 
                 # Stream is working and stable - start monitoring
                 self._start_audio_level_monitoring()
-                    
+
+                if not self._await_realtime_link(streaming_callback, session):
+                    abandon_start()
+                    return
+
             except Exception as e:
                 log(f"[ERROR] Failed to start recording: {e}")
 
@@ -457,6 +464,31 @@ class RecordingMixin:
             with self._recording_lock:
                 self._recording_starting = False
             self._start_settled.set()
+
+    def _await_realtime_link(self, streaming_callback, session):
+        """Wait out a reconnect behind open capture; False when a stop, cancel or failure ended the start."""
+        settled = getattr(streaming_callback, 'settled', None)
+        if settled is None:
+            return True
+        while not settled.wait(0.05):
+            with self._recording_lock:
+                if (not self.is_recording or self._recording_session is not session
+                        or self._playback_shutdown):
+                    return False
+        if streaming_callback.live:
+            return True
+        with self._recording_lock:
+            if not self.is_recording or self._recording_session is not session:
+                return False
+            self.is_recording = False
+            self._current_language_override = None
+            self._ptt_reset()
+        log("[REALTIME] Reconnect failed after capture opened - recording ended")
+        self._cleanup_recording_state(session)
+        self.audio_capture.stop_recording()
+        self.audio_manager.play_error_sound()
+        self._notify_zero_volume(self._realtime_unavailable_message(), log_level="ERROR")
+        return False
 
     # ------------------------ Live typing ------------------------
 

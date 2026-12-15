@@ -268,12 +268,16 @@ class OnDemandReconnectTests(unittest.TestCase):
         _idle_close(client)
         return backend, client
 
+    def _settled(self, callback):
+        """The link a recording started on, once its reconnect has settled."""
+        self.assertIsNotNone(callback)
+        self.assertTrue(callback.settled.wait(10))
+        return callback
+
     def test_on_demand_reconnect_recovers_idle_close(self):
         backend, client = self._backend_with_idle_closed_client()
 
-        self.assertIs(
-            backend.get_streaming_callback(), backend._realtime_streaming_callback
-        )
+        self.assertTrue(self._settled(backend.get_streaming_callback()).live)
         self.assertTrue(client.connected)
         self.assertIsNone(backend.last_connect_failure)
 
@@ -290,7 +294,7 @@ class OnDemandReconnectTests(unittest.TestCase):
         backend, client = self._backend_with_idle_closed_client()
         client._websocket_transport = DeadTransport()
 
-        self.assertIsNone(backend.get_streaming_callback())
+        self.assertFalse(self._settled(backend.get_streaming_callback()).live)
         self.assertEqual(backend.last_connect_failure, "failed")
 
     def test_in_flight_handshake_is_not_torn_down(self):
@@ -298,7 +302,7 @@ class OnDemandReconnectTests(unittest.TestCase):
         client.connecting = True
 
         with mock.patch.object(client, "connect") as connect:
-            self.assertIsNone(backend.get_streaming_callback())
+            self.assertFalse(self._settled(backend.get_streaming_callback()).live)
 
         connect.assert_not_called()
         self.assertEqual(backend.last_connect_failure, "connecting")

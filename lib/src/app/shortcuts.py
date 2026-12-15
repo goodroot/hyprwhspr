@@ -1,9 +1,12 @@
 """Global shortcuts: setup, press/release policy and push-to-talk latching."""
 
+import os
+import shutil
 import threading
 import time
 
 from global_shortcuts import GlobalShortcuts
+from hyprland_cancel_key import HyprlandCancelKey, cancel_command
 from paths import RECORDING_CONTROL_FILE
 from service_log import log
 
@@ -338,6 +341,20 @@ class ShortcutsMixin:
         self._notify_user("hyprwhspr", "Push-to-talk locked — press again to stop",
                           urgency="low", kind="result", slot="gate")
         return True
+
+    def _setup_hyprland_cancel_key(self):
+        """Bind hyprland_cancel_key in Hyprland while recording; works with external_bindings."""
+        self._hyprland_cancel_key = None
+        key = self.config.get_setting("hyprland_cancel_key", None)
+        if not key:
+            return
+        if not (os.environ.get('HYPRLAND_INSTANCE_SIGNATURE') and shutil.which('hyprctl')):
+            log(f"[INFO] hyprland_cancel_key={key!r} ignored: not a Hyprland session")
+            return
+        self._hyprland_cancel_key = HyprlandCancelKey(key, cancel_command(RECORDING_CONTROL_FILE))
+        # Drops a bind a crash left behind
+        self._hyprland_cancel_key.set_active(False)
+        log(f"[INFO] {key} cancels a recording while one runs (Hyprland)")
 
     def _on_cancel_shortcut_triggered(self):
         """Handle cancel shortcut trigger - discard recording without transcribing"""

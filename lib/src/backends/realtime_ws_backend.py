@@ -6,7 +6,9 @@ callback; transcribe() then commits the buffered audio and waits for the
 final transcript. The wire protocol comes from realtime_protocols.
 """
 
+import threading
 import time
+from collections import deque
 from typing import Callable, Optional
 
 try:
@@ -37,6 +39,76 @@ except ImportError:
 from .base import TranscriptionBackend
 
 
+class _ReconnectingStream:
+    """Holds capture while the client reconnects, then flushes it in order; capped like the client queue."""
+
+    def __init__(self, client, open_session: Callable[[], bool]):
+        self._client = client
+        self._lock = threading.Lock()
+        self._state = 'connecting'
+        self._held = deque()
+        self._held_seconds = 0.0
+        self._dropped = 0
+        self.settled = threading.Event()
+        self.set_input_sample_rate = client.set_input_sample_rate
+        threading.Thread(target=self._connect, args=(open_session,), daemon=True).start()
+
+    @property
+    def live(self) -> bool:
+        return self._state == 'live'
+
+    def __call__(self, audio_chunk):
+        with self._lock:
+            if self._state == 'connecting':
+                self._hold_locked(audio_chunk)
+                return
+            if self._state != 'live':
+                return
+        self._send(audio_chunk)
+
+    def discard(self) -> None:
+        with self._lock:
+            self._state = 'discarded'
+            self._held.clear()
+
+    def _hold_locked(self, audio_chunk) -> None:
+        rate = float(self._client.input_sample_rate)
+        limit = self._client.max_buffer_seconds
+        duration = len(audio_chunk) / rate
+        while self._held and self._held_seconds + duration > limit:
+            self._held_seconds -= len(self._held.popleft()) / rate
+            self._dropped += 1
+        if self._held_seconds + duration > limit:
+            self._dropped += 1
+            return
+        self._held.append(audio_chunk)
+        self._held_seconds += duration
+
+    def _send(self, audio_chunk) -> None:
+        try:
+            self._client.append_audio(audio_chunk)
+        except Exception as e:
+            log(f'{self._client.LOG_TAG} Streaming error: {e}')
+
+    def _connect(self, open_session) -> None:
+        try:
+            opened = open_session()
+        except Exception as e:
+            log(f'[REALTIME] Reconnect failed: {e}')
+            opened = False
+        with self._lock:
+            if self._state == 'connecting':
+                self._state = 'live' if opened else 'failed'
+                if opened:
+                    # Under the lock: the capture thread waits, so order holds
+                    for audio_chunk in self._held:
+                        self._send(audio_chunk)
+                    log(f'[REALTIME] Sent {self._held_seconds:.2f}s captured during reconnect'
+                        + (f' ({self._dropped} oldest chunks dropped)' if self._dropped else ''))
+            self._held.clear()
+        self.settled.set()
+
+
 class RealtimeWsBackend(TranscriptionBackend):
     """Streaming WebSocket backend; reconnects by full re-initialization on resume."""
 
@@ -47,12 +119,16 @@ class RealtimeWsBackend(TranscriptionBackend):
 
     # Don't rebuild a torn-down client on every keypress while an endpoint is down.
     REBUILD_COOLDOWN_SECS = 5.0
+    # Longer than a reconnect can run: the in-flight wait plus two connect timeouts
+    RECONNECT_SETTLE_SECS = 30.0
 
     def __init__(self, manager):
         super().__init__(manager)
         # Realtime WebSocket client
         self._realtime_client = None
         self._realtime_streaming_callback = None
+        # The last recording that started while its client reconnected
+        self._reconnecting_stream = None
         # Connection parameters used for reconnect-on-demand.
         # (Stored in-memory only; do not log API keys.)
         self._realtime_connect_params = None
@@ -332,7 +408,13 @@ class RealtimeWsBackend(TranscriptionBackend):
         if not self._realtime_client:
             log('[REALTIME] Client not initialized')
             return ""
-        
+
+        timeout = self.config.get_setting('realtime_timeout', 30)
+        stream = self._reconnecting_stream
+        if stream is not None and not stream.settled.wait(timeout):
+            log('[REALTIME] Still reconnecting at stop; recording not transcribed')
+            return ""
+
         if not (self._realtime_client.connected or self._realtime_client.commit_after_disconnect):
             log('[REALTIME] Client not connected')
             return ""
@@ -348,10 +430,7 @@ class RealtimeWsBackend(TranscriptionBackend):
                 else:
                     log(f'[REALTIME] Provider does not support mid-session language override '
                         f'(requested: {language_override}); change will take effect on next session')
-            
-            # Get timeout from config
-            timeout = self.config.get_setting('realtime_timeout', 30)
-            
+
             # Commit and get text (audio was already streamed via callback)
             transcription = self._realtime_client.commit_and_get_text(timeout=timeout)
             
@@ -374,27 +453,29 @@ class RealtimeWsBackend(TranscriptionBackend):
         if backend != 'realtime-ws':
             return None
 
-        # Recover here — before we start capturing audio — so the first chunks
-        # aren't dropped, whether the socket went idle or the client was torn
-        # down entirely by an earlier failure.
-        if not self._ensure_client():
-            return None
+        callback = self._recording_callback()
+        if callback is not None:
+            self._clear_realtime_partial_preview()
+        return callback
 
-        # Clear server buffer before starting new recording
+    def _clear_for_recording(self) -> bool:
+        """Clear the server buffer before a new recording."""
         try:
             self._realtime_client.clear_audio_buffer()
         except RuntimeError as e:
             # A one-stream-per-recording socket can close between the readiness
-            # check and here. Capture hasn't started, so one fresh attempt is safe.
+            # check and here. Nothing was sent yet, so one fresh attempt is safe.
             log(f'[REALTIME] {e}; reconnecting before capture')
             if not self._reconnect_realtime_client():
-                return None
+                return False
             try:
                 self._realtime_client.clear_audio_buffer()
             except RuntimeError:
-                return None
-        self._clear_realtime_partial_preview()
-        return self._realtime_streaming_callback
+                return False
+        return True
+
+    def _open_session(self) -> bool:
+        return self._reconnect_realtime_client() and self._clear_for_recording()
 
     def apply_partial_callback(self, callback: Optional[Callable[[str], None]]) -> None:
         """Apply the partial-preview callback to the active realtime provider."""
@@ -472,24 +553,34 @@ class RealtimeWsBackend(TranscriptionBackend):
         """Why the last recovery attempt failed: 'connecting', 'cooldown', 'failed', or None."""
         return self._last_connect_failure
 
-    def _ensure_client(self) -> bool:
-        """Make the realtime client usable for a new recording.
+    def _recording_callback(self) -> Optional[Callable]:
+        """Callback for a new recording: as is, behind a reconnect, or after a rebuild; None if none can start."""
+        previous = self._reconnecting_stream
+        if previous is not None and not previous.settled.wait(self.RECONNECT_SETTLE_SECS):
+            # A cancelled recording's reconnect still owns the client
+            self._last_connect_failure = 'connecting'
+            return None
+        self._reconnecting_stream = None
 
-        Single recovery entry point for the three states a client can be in:
-        connected, disconnected (idle close), or gone entirely — the last one
-        happens whenever close_realtime_connection() runs on a recording failure
-        or suspend, and nothing outside the resume path rebuilds it.
-        """
-        if self._realtime_client:
-            if self._realtime_client.busy:
+        client = self._realtime_client
+        if client:
+            if client.busy:
                 log('[REALTIME] Previous recording is still awaiting its transcript')
                 self._last_connect_failure = 'processing'
-                return False
-            if self._realtime_client.connected and not self._realtime_client.needs_fresh_session:
-                self._last_connect_failure = None
-                return True
-            return self._reconnect_realtime_client()
+                return None
+            if not client.connected or client.needs_fresh_session:
+                self._reconnecting_stream = _ReconnectingStream(client, self._open_session)
+                return self._reconnecting_stream
+            self._last_connect_failure = None
+        elif not self._rebuild_client():
+            return None
 
+        if not self._clear_for_recording():
+            return None
+        return self._realtime_streaming_callback
+
+    def _rebuild_client(self) -> bool:
+        """Re-create a client that was torn down, at most once per cooldown."""
         now = time.monotonic()
         last = self._last_rebuild_attempt
         if last is not None and (now - last) < self.REBUILD_COOLDOWN_SECS:
@@ -583,6 +674,7 @@ class RealtimeWsBackend(TranscriptionBackend):
 
     def discard_audio(self) -> None:
         """Drop buffered audio client- and server-side; keep the connection alive."""
+        self._discard_reconnecting_stream()
         if self._realtime_client:
             try:
                 self._realtime_client.discard_audio()
@@ -590,8 +682,14 @@ class RealtimeWsBackend(TranscriptionBackend):
             except Exception as e:
                 log(f'[REALTIME] Failed to discard audio: {e}')
 
+    def _discard_reconnecting_stream(self) -> None:
+        stream = self._reconnecting_stream
+        if stream is not None:
+            stream.discard()
+
     def close(self) -> None:
         """Cleanup Realtime WebSocket client"""
+        self._discard_reconnecting_stream()
         if self._realtime_client:
             try:
                 self._realtime_client.close()

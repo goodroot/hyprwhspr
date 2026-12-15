@@ -72,6 +72,16 @@ Bail out of an accidental recording — discards the audio and plays the error s
 
 Works in all recording modes; **in long-form mode it discards all accumulated segments and resets the session to idle.**
 
+On Hyprland, a plain key can cancel. It is bound only while you record:
+
+```jsonc
+{
+    "hyprland_cancel_key": "escape"
+}
+```
+
+Escape works as usual the rest of the time. Your own bind on that key wins. Works with `external_bindings`.
+
 You can also cancel without a dedicated shortcut:
 
 ```bash

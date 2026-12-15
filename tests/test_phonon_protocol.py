@@ -564,6 +564,10 @@ class PhononBackendTests(unittest.TestCase):
                 self.assertTrue(callable(callback))
                 self.assertTrue(callable(callback.set_input_sample_rate))
                 callback(np.zeros(160, dtype=np.float32))
+                # A used session reconnects behind capture; the server answers once it lands
+                settled = getattr(callback, 'settled', None)
+                if settled is not None:
+                    self.assertTrue(settled.wait(2))
                 backend._realtime_client.ws.event(type='partial', text='Preview')
                 self.assertEqual(backend.transcribe(np.zeros(160)), 'Hello world.')
             self.assertIsNot(backend._realtime_client.ws, first_ws)
@@ -571,7 +575,9 @@ class PhononBackendTests(unittest.TestCase):
             backend.get_streaming_callback()(np.zeros(160, dtype=np.float32))
             backend.discard_audio()
             self.assertFalse(backend._realtime_client.connected)
-            self.assertTrue(callable(backend.get_streaming_callback()))
+            callback = backend.get_streaming_callback()
+            self.assertTrue(callable(callback))
+            self.assertTrue(callback.settled.wait(2))
 
     def test_invalid_configuration_fails_before_connect(self):
         for settings in ({'websocket_url': None}, {'websocket_url': 'https://wrong'},
@@ -603,7 +609,9 @@ class PhononBackendTests(unittest.TestCase):
             callback = backend.get_streaming_callback()
             old_ws = backend._realtime_client.ws
             callback(np.zeros(160, dtype=np.float32))
-            self.assertTrue(callable(backend.get_streaming_callback()))
+            callback = backend.get_streaming_callback()
+            self.assertTrue(callback.settled.wait(2))
+            self.assertTrue(callback.live)
             self.assertIsNot(backend._realtime_client.ws, old_ws)
             self.assertTrue(old_ws.closed.is_set())
 
