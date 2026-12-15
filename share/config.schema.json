@@ -56,7 +56,7 @@
     "hyprland_cancel_key": {
       "type": ["string", "null"],
       "default": null,
-      "description": "Hyprland only: a key (e.g. 'escape') bound while a recording runs, so pressing it cancels and discards the audio. Unbound the rest of the time; a bind of your own on that key is left alone."
+      "description": "Hyprland only. A key, such as 'escape', that cancels a recording. Bound only while recording. Your own bind on it wins."
     },
     "recording_mode": {
       "type": "string",
@@ -222,12 +222,12 @@
     "llm_cleanup_url": {
       "type": ["string", "null"],
       "default": null,
-      "description": "OpenAI-compatible endpoint (e.g. a LiteLLM proxy, http://localhost:4000/v1) that cleans each dictation. Off until this and llm_cleanup_model are set."
+      "description": "OpenAI-compatible endpoint that cleans each dictation, such as http://localhost:4000/v1. Off until this and llm_cleanup_model are set."
     },
     "llm_cleanup_model": {
       "type": ["string", "null"],
       "default": null,
-      "description": "Model the cleanup endpoint should use. Pick a fast one: the paste waits for it."
+      "description": "Model the cleanup endpoint runs. Pick a fast one. The paste waits for it."
     },
     "llm_cleanup_api_key_file": {
       "type": ["string", "null"],
@@ -238,17 +238,17 @@
       "type": "number",
       "exclusiveMinimum": 0,
       "default": 2.5,
-      "description": "Seconds to wait for the cleanup before pasting the raw transcript."
+      "description": "Seconds to wait for the cleanup. Past this, the raw text pastes."
     },
     "llm_cleanup_temperature": {
       "type": ["number", "null"],
       "default": 0,
-      "description": "Sampling temperature for the cleanup. null leaves it to the model, for models that accept only their own."
+      "description": "Sampling temperature for the cleanup. null for models that pick their own."
     },
     "llm_cleanup_reasoning_effort": {
       "type": ["string", "null"],
       "default": null,
-      "description": "Sent as reasoning_effort. 'none' turns a reasoning model's thinking off where the endpoint supports it: faster, and no reply cut off by thinking."
+      "description": "Sent as reasoning_effort. 'none' makes reasoning models answer faster."
     },
     "post_transcription_hook": {
       "type": ["string", "null"],
@@ -487,7 +487,7 @@
     "elevenlabs_no_verbatim": {
       "type": "boolean",
       "default": false,
-      "description": "ElevenLabs realtime: ask Scribe to drop filler words, false starts and disfluencies."
+      "description": "ElevenLabs realtime: Scribe drops fillers and false starts."
     },
     "websocket_live_text": {
       "type": ["string", "null"],
