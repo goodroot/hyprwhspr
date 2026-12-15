@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-    Top local models · Feature rich · Realtime Cloud APIs · 💝 HACK IT 💝
+    Top local models · Sublime performance · Feature rich · Realtime Cloud APIs · 💝 HACK IT 💝
 </p>
 
  <p align="center">
