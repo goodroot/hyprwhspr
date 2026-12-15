@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-    Local models · Transcribe-2 ready ·Optional cloud APIs · 💝 HACK IT 💝
+    Top local models · Feature rich · Realtime Cloud APIs · 💝 HACK IT 💝
 </p>
 
  <p align="center">
