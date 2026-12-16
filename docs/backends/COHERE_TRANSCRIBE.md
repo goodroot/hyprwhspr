@@ -23,7 +23,7 @@ For automatic selection, run `hyprwhspr setup auto`. To choose yourself, run `hy
 - **2.0 Nano** is fast and small.
 - **2.0** has the lower error rate on Cohere's benchmarks.
 
-Setup downloads the model. No Hugging Face token is needed.
+Setup downloads the model. No Hugging Face token is needed. Behind a slow or blocked link, set `HF_ENDPOINT` to a Hugging Face mirror before running setup.
 
 Auto checks total GPU memory, not currently free memory. Nano can also run on a smaller NVIDIA GPU. On CPU, allow roughly 1.8 GB for Nano's weights, plus inference overhead. See [memory requirements](MEMORY.md).
 
