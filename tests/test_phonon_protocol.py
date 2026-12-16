@@ -572,7 +572,10 @@ class PhononBackendTests(unittest.TestCase):
                 self.assertEqual(backend.transcribe(np.zeros(160)), 'Hello world.')
             self.assertIsNot(backend._realtime_client.ws, first_ws)
             self.assertIn(mock.call('Preview'), preview.call_args_list)
-            backend.get_streaming_callback()(np.zeros(160, dtype=np.float32))
+            callback = backend.get_streaming_callback()
+            callback(np.zeros(160, dtype=np.float32))
+            # Otherwise the reconnect can land after the discard and reopen the client
+            self.assertTrue(callback.settled.wait(2))
             backend.discard_audio()
             self.assertFalse(backend._realtime_client.connected)
             callback = backend.get_streaming_callback()
