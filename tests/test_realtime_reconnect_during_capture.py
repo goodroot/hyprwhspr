@@ -177,7 +177,8 @@ class ReconnectingStreamTests(unittest.TestCase):
             self.transport.gate.set()
             stopper.join(2)
         self.assertEqual(result, ["hello"])
-        self.assertEqual(self.transport.audio_values(), [0.1])
+        # The sender thread drains the queue; the mocked commit doesn't wait for it.
+        self.assertTrue(_wait_for(lambda: self.transport.audio_values() == [0.1]))
 
     def test_failed_reconnect_drops_audio_and_reports_failed(self):
         self.transport.refuse = True
