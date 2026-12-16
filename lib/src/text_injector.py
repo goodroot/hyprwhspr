@@ -789,6 +789,7 @@ except Exception:
         terminals = {
             'ghostty', 'com.mitchellh.ghostty',
             'kitty',
+            'herdr',
             'wezterm', 'org.wezfurlong.wezterm',
             'alacritty', 'org.alacritty.alacritty',
             'foot',

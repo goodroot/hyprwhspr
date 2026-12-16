@@ -1684,6 +1684,12 @@ class TextInjectorInjectionTests(unittest.TestCase):
         self.assertEqual(chord, "ctrl+y")
         self.assertEqual(buf.getvalue(), "")
 
+    def test_herdr_window_uses_terminal_paste(self):
+        injector = self._injector()
+        injector.config_manager = ConfigStub({})
+        chord, _ = injector._resolve_paste_chord({"class": "herdr"})
+        self.assertEqual(chord, "ctrl+shift+v")
+
     # ---- Issue #243: KDE Plasma terminals must get Ctrl+Shift+V ----
 
     def test_atspi_konsole_resolves_to_terminal_paste(self):
