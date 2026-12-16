@@ -22,9 +22,10 @@ python313.override {
         doCheck = false;
         pythonImportsCheck = [ (builtins.replaceStrings [ "-" ] [ "_" ] name) ];
       };
+      # Hub's Click 8.4 stays out of the set: overriding click rehashes torch via fsspec's tests.
+      click84 = wheel "click" [ ];
     in {
       torch = prev.torch.override { cudaSupport = false; rocmSupport = false; };
-      click = wheel "click" [ ];
       # Hub requires Click 8.4, which breaks nixpkgs' Typer 0.24. Typer 0.29
       # bundles its CLI implementation. Retain the upstream source test checks.
       typer = prev.typer.overridePythonAttrs (old: {
@@ -47,7 +48,7 @@ python313.override {
       httpx2 = wheel "httpx2" [ final.anyio final.certifi final.httpcore2 final.idna ];
       hf-xet = wheel "hf-xet" [ ];
       huggingface-hub = wheel "huggingface-hub" (with final; [
-        click filelock fsspec hf-xet httpx2 packaging pyyaml tqdm typing-extensions
+        click84 filelock fsspec hf-xet httpx2 packaging pyyaml tqdm typing-extensions
       ]);
       # Cohere loads tokenizer assets locally from the pinned cached snapshot.
       # Tokenizers' published Hub upper bound excludes the Hub 2 required here;
