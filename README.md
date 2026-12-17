@@ -26,13 +26,13 @@ https://github.com/user-attachments/assets/4c223e85-2916-494f-b7b1-766ce1bdc991
 - **Wayland and X11** — Hyprland, Niri, Sway, GNOME, KDE Plasma, XFCE and more.
 - **Fast defaults** — Models stay loaded between recordings.
 - **Offline and private** — Local transcription stays on your machine. Cloud is optional.
-- **Local models** — Cohere Transcribe, Parakeet TDT V3, Orukeet, Whisper and Qwen3-ASR.
+- **Best Local models 💎** — Cohere Transcribe, Parakeet TDT V3, Orukeet, Whisper and Qwen3-ASR.
 - **CPU or GPU** — Cohere Transcribe 2.0 Nano for CPU dictation; CUDA/Vulkan/NVIDIA where supported.
 - **Free up GPU memory** — Unload models on demand or when idle.
 - **Multilingual** — Many languages, including Qwen3-ASR for Chinese, Japanese and Korean.
 - **Translation** — Translate speech to English with a compatible Whisper model.
 - **REST and WebSockets** — Cloud or your own server; optional preview and experimental live typing.
-- **Themed visualizer** — Match Omarchy or Noctalia, with optional status-bar controls.
+- **Themed visualizer ✨** — Choices! Match Omarchy or Noctalia, with optional status-bar controls.
 - **Word overrides and prompts** — Tune vocabulary, replace words and remove fillers.
 - **Five recording modes** — Toggle, push-to-talk, auto, continuous and long-form with pause and save.
 - **Auto-paste** — Text in the focused app, with per-app rules and optional auto-submit.
