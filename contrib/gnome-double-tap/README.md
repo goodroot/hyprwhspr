@@ -39,6 +39,8 @@ Tested on GNOME 51 (Fedora 45, Wayland).
 
 GNOME disables the extension on lock. On lock or manual disable, the extension cancels a recording it started. In long-form mode it pauses instead, preserving the session. A deliberate double-tap can still stop a recording started elsewhere.
 
+Turning off another extension can make GNOME briefly restart this one, which also ends a recording it started. Finish dictating first.
+
 ## Remove
 
 ```sh
