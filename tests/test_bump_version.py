@@ -38,7 +38,7 @@ class BumpVersionTests(unittest.TestCase):
             bundle.addfile(info, io.BytesIO(b'ok'))
         self.bin = self.root / 'bin'
         self.bin.mkdir()
-        stub = '''import os, pathlib, shutil, sys
+        stub = '''import os, pathlib, shutil, sys, tarfile
 root = pathlib.Path(os.environ['FIXTURE_ROOT'])
 name = pathlib.Path(sys.argv[0]).name
 args = sys.argv[1:]
@@ -57,7 +57,7 @@ if name == 'git':
         sys.exit(int(os.environ.get('PUSH_EXIT', '0')))
 if name == 'gh':
     sys.exit(int(os.environ.get('AUTH_EXIT', '0')))
-if name == 'python' and args[:1] == ['scripts/release-checks.py']:
+if name == 'python3' and args[:1] == ['scripts/release-checks.py']:
     sys.exit(int(os.environ.get('PREFLIGHT_EXIT' if args[1] == 'preflight' else 'WAIT_EXIT', '0')))
 if name == 'makepkg' and args == ['--verifysource']:
     sources = pathlib.Path(os.environ['SRCDEST'])
@@ -65,6 +65,15 @@ if name == 'makepkg' and args == ['--verifysource']:
     assert pathlib.Path.cwd() != root / 'aur-hyprwhspr'
     assert pathlib.Path('hyprwhspr.install').exists()
     sys.exit(int(os.environ.get('VERIFY_EXIT', '0')))
+if name == 'podman' and '--version' not in args:
+    with tarfile.open(fileobj=sys.stdin.buffer, mode='r|*') as recipe:
+        names = sorted(pathlib.PurePath(member.name).name for member in recipe)
+    assert names == ['PKGBUILD', 'hyprwhspr.install'], names
+    if args[-1] == '--verifysource':
+        sys.exit(int(os.environ.get('VERIFY_EXIT', '0')))
+    print('container metadata')
+if name == 'podman' and os.environ.get('PODMAN_DOWN'):
+    sys.exit(125)
 if name == 'curl':
     counter = root / 'attempts'
     attempt = int(counter.read_text()) + 1 if counter.exists() else 1
@@ -79,14 +88,14 @@ if name == 'curl':
     else:
         shutil.copyfile(root / 'fixture.tar.gz', output)
 '''
-        for name in ('git', 'gh', 'curl', 'python', 'sleep', 'makepkg'):
+        for name in ('git', 'gh', 'curl', 'python3', 'sleep', 'makepkg', 'podman'):
             path = self.bin / name
             path.write_text(f'#!{sys.executable}\n' + stub)
             path.chmod(0o755)
 
     def run_bump(self, version='1.1.0', **settings):
-        env = dict(os.environ, PATH=f'{self.bin}:{os.environ["PATH"]}',
-                   FIXTURE_ROOT=str(self.root), **settings)
+        env = {**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}',
+               'FIXTURE_ROOT': str(self.root), **settings}
         return subprocess.run(['bash', str(self.repo / 'bump-version.sh'), version],
                               env=env, capture_output=True, text=True, timeout=20)
 
@@ -168,6 +177,29 @@ if name == 'curl':
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Required command missing: gh', result.stderr)
         self.assertEqual(self.calls(), '')
+
+    def without_makepkg(self):
+        # A PATH of only what the script needs, so a real makepkg stays hidden.
+        (self.bin / 'makepkg').unlink()
+        for name in ('awk', 'bash', 'cp', 'cut', 'dirname', 'grep', 'gzip', 'mkdir', 'mktemp', 'mv',
+                     'rm', 'sed', 'sha256sum', 'tar', 'tr'):
+            (self.bin / name).symlink_to(shutil.which(name))
+        return {'PATH': str(self.bin)}
+
+    def test_makepkg_falls_back_to_a_container(self):
+        result = self.run_bump(**self.without_makepkg())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('pkgver=1.1.0\npkgrel=1\n', (self.aur / 'PKGBUILD').read_text())
+        self.assertEqual((self.aur / '.SRCINFO').read_text(), 'container metadata\n')
+
+    def test_container_failures_never_touch_the_recipe(self):
+        path = self.without_makepkg()
+        for settings, tagged in (({'PODMAN_DOWN': '1'}, False), ({'VERIFY_EXIT': '1'}, True)):
+            with self.subTest(settings=settings):
+                (self.root / 'calls').write_text('')
+                self.assertNotEqual(self.run_bump(**settings, **path).returncode, 0)
+                self.assertEqual('git tag ' in self.calls(), tagged)
+                self.assertEqual((self.aur / 'PKGBUILD').read_text(), self.recipe)
 
     def test_workflow_failure_stops_before_archive_or_aur_changes(self):
         result = self.run_bump(WAIT_EXIT='1')
