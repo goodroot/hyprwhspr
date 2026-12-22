@@ -141,6 +141,9 @@ the tag. If wheels are missing, finish **Build PyWhisperCPP Wheels** and rerun.
 Adding new Python-tagged filenames alone does not require a wheel build-number
 bump; published wheel contents are never overwritten.
 
+It expects the AUR checkout beside this one, at `../aur-hyprwhspr`. Without
+`makepkg`, as on macOS, that step runs in an Arch container through Podman.
+
 After pushing the tag, the script waits for **Application release** and triggers
 **Python dependency smoke** against that same tag and commit. Both must pass
 before it updates local AUR metadata. Both workflows must be active on the default
