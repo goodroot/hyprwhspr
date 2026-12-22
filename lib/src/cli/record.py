@@ -105,6 +105,7 @@ def record_command(action: str, language: str = None):
 
     def report_start():
         """Say "started" only once the service has."""
+        # contrib/gnome-double-tap matches both messages; change them together
         deadline = time.monotonic() + START_CONFIRM_TIMEOUT
         while not is_recording():
             if time.monotonic() >= deadline:
