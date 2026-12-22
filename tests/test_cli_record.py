@@ -1,4 +1,7 @@
 """CLI record commands: the lagging status file never gates what is sent."""
+import contextlib
+import io
+import re
 import sys
 import stat
 import tempfile
@@ -105,6 +108,22 @@ class RecordCommandTests(unittest.TestCase):
                 success.assert_not_called()
                 info.assert_called_once_with(
                     "Start sent. The service did not confirm; check notifications.")
+
+    def test_gnome_double_tap_recognizes_start_messages(self):
+        # A silent mismatch would leave the mic on after the screen locks.
+        extension = next((LIB_SRC.parents[1] / "contrib/gnome-double-tap").glob("*/extension.js"))
+        matched = re.findall(r"output\?\.includes\('([^']+)'\)", extension.read_text(encoding="utf-8"))
+        self.assertEqual(len(matched), 2)
+
+        for expected, service_starts in zip(matched, (True, False)):
+            with self.subTest(expected=expected):
+                _, success, info = self.run_action("start", "false", service_starts=service_starts)
+                with contextlib.redirect_stdout(io.StringIO()) as printed:
+                    if service_starts:
+                        record.log_success(*success.call_args.args)
+                    else:
+                        record.log_info(*info.call_args.args)
+                self.assertEqual([m for m in matched if m in printed.getvalue()], [expected])
 
     def test_long_form_start_is_confirmed_by_its_own_state_file(self):
         # Long-form never writes the status file.
