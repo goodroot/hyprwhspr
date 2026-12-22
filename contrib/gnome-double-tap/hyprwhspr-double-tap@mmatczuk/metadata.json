@@ -1,0 +1,6 @@
+{
+  "uuid": "hyprwhspr-double-tap@mmatczuk",
+  "name": "hyprwhspr Double Tap",
+  "description": "Double-tap the Locate Pointer key to start or stop hyprwhspr dictation.",
+  "shell-version": ["51"]
+}
