@@ -1,0 +1,6 @@
+# Test runner for compose.dev.yml: Python plus the tools the suite shells out
+# to (some install tests run real git). Mirrors .github/workflows/tests.yml.
+FROM docker.io/library/python:3.15-slim
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git && \
+    rm -rf /var/lib/apt/lists/*

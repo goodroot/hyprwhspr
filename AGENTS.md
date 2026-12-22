@@ -20,6 +20,8 @@ This repository is a Linux desktop speech-to-text application supporting Wayland
 
 ## Fast workflow
 
+Without a local Python/Node toolchain, `compose.dev.yml` runs both checks in containers: `podman-compose -f compose.dev.yml run --rm tests [python -m unittest -v tests.test_x]` and `podman-compose -f compose.dev.yml up -d website` (http://127.0.0.1:4321). On aarch64 hosts one test that assumes x86_64 fails.
+
 1. Read the affected module and its nearest tests before editing. Many modules manage concurrent state and cleanup; preserve lock/event ownership and cancellation behavior.
 2. Run the narrowest relevant test first:
 
