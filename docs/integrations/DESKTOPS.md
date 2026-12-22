@@ -13,6 +13,10 @@ GNOME on Wayland lacks layer-shell, so feedback uses notifications. GNOME on X11
 - **GNOME X11 clipboard paste:** X11 uses `xclip` and a normal paste chord rather than the Wayland-only direct-typing workaround. GNOME/X11 on Ubuntu 24.04 is the currently validated X11 configuration.
 - **Non-Latin layouts** (Thai, Russian, Arabic, …): no physical key produces a `v` keysym, so hyprwhspr briefly switches to a Latin input source for the paste chord and restores your layout after — just keep a Latin source in Settings → Keyboard → Input Sources.
 
+### Double-tap Ctrl
+
+The optional [GNOME Double Tap extension](https://github.com/goodroot/hyprwhspr/tree/main/contrib/gnome-double-tap) uses GNOME’s Locate Pointer key to start and stop dictation without raw keyboard access.
+
 ### Waveform overlay
 
 GNOME users who want an animated waveform instead of notifications can install the opt-in GNOME Shell extension in `contrib/gnome-shell-extension/` — it draws inside gnome-shell, always-on-top, without stealing focus:
