@@ -1,0 +1,51 @@
+# Containerised dev checks, so the host needs no Python or Node toolchain.
+# Mirrors .github/workflows/tests.yml and website.yml.
+#
+#   podman-compose -f compose.dev.yml run --rm tests        # full unittest suite
+#   podman-compose -f compose.dev.yml run --rm tests \
+#       python -m unittest -v tests.test_relevant_file      # one module
+#   podman-compose -f compose.dev.yml up -d website         # http://127.0.0.1:4321
+#
+# On Apple Silicon the containers are aarch64, so one test that assumes x86_64
+# (test_nix_runtime_present_skips_download_when_forced) fails; CI is x86_64.
+#
+# The app itself needs a live Wayland/audio session; run it on a Linux desktop,
+# not here. Per AGENTS.md, never run installers, systemd or model downloads.
+services:
+  tests:
+    build:
+      context: .
+      dockerfile: Containerfile.dev.tests
+    working_dir: /app
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PATH: /venv/bin:/usr/local/bin:/usr/bin:/bin
+    volumes:
+      - .:/app:ro          # tests cannot modify the checkout
+      - tests_venv:/venv
+    entrypoint:
+      - sh
+      - -c
+      - |
+        [ -x /venv/bin/python ] || python -m venv /venv
+        pip install -q -r requirements-test.txt
+        exec "$$@"
+      - sh
+    command: python -m unittest discover -s tests
+
+  website:
+    image: docker.io/library/node:24-bookworm-slim
+    working_dir: /app/website
+    environment:
+      ASTRO_TELEMETRY_DISABLED: "1"
+    command: sh -c "npm ci && exec npm run dev -- --host 0.0.0.0 --port 4321"
+    ports:
+      - "127.0.0.1:4321:4321"
+    volumes:
+      - .:/app
+      - website_node_modules:/app/website/node_modules
+
+volumes:
+  tests_venv:
+  website_node_modules:
