@@ -195,8 +195,12 @@ def preprocess_text(text: str, config_manager=None, *, context=None, continuatio
 
     # Only command markers receive punctuation spacing; unrelated raw
     # punctuation, including ellipses and repeated emphasis, stays untouched.
+    tab_marker = None
     for marker, symbol in markers.items():
-        if symbol == '- ':
+        if symbol == '\t':
+            # Keep spoken tabs distinct from whitespace supplied by the recognizer.
+            tab_marker = marker
+        elif symbol == '- ':
             # A list marker swallows recognizer punctuation: "Tiret espace. lire".
             processed = re.sub(rf'{re.escape(marker)}(?:[ \t]*[.,:;?!…]+)?[ \t]*', symbol, processed)
         elif symbol in '.,?!:;…':
@@ -228,6 +232,8 @@ def preprocess_text(text: str, config_manager=None, *, context=None, continuatio
             processed = processed.replace(marker, symbol)
 
     processed = re.sub(r'[ \t]+', ' ', processed).strip()
+    if tab_marker is not None:
+        processed = re.sub(rf' *{re.escape(tab_marker)} *', '\t', processed)
     if profile.preserve_edge_breaks:
         processed = processed.replace(line_marker, '\n')
     return re.sub(r' *\n *', '\n', processed)

@@ -151,7 +151,7 @@ _CLIPBOARD_UNSAVED = object()
 
 # A chunk starting with one of these attaches to the previous chunk: spoken
 # "comma" renders as ",", which must not follow a separating space.
-_NO_SPACE_BEFORE = set(',.?!:;…)]}\n')
+_NO_SPACE_BEFORE = set(',.?!:;…)]}\n\t')
 # ...and nothing follows these with a space.
 _NO_SPACE_AFTER = set('([{ \n\t')
 
