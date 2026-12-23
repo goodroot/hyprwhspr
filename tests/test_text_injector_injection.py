@@ -1900,6 +1900,18 @@ class TrailingSpaceTests(unittest.TestCase):
         self.assertEqual(self._injected("你好世界", {"append_trailing_space": False}), "你好世界")
         self.assertEqual(self._injected("hello", {"append_trailing_space": False}), "hello")
 
+    def test_final_spoken_tab_gets_no_space(self):
+        for setting in ("auto", True):
+            for spoken, expected in (("tab", "\t"), ("alpha tab", "alpha\t")):
+                with self.subTest(setting=setting, spoken=spoken):
+                    injector = make_injector()
+                    injector.config_manager = ConfigStub({"append_trailing_space": setting})
+                    with mock.patch.object(
+                        injector, "_inject_via_clipboard_and_hotkey", return_value=True
+                    ) as inject:
+                        injector.inject_text(spoken)
+                    self.assertEqual(inject.call_args[0][0], expected)
+
     def test_space_is_decided_after_the_hook_runs(self):
         injector = make_injector()
         injector.config_manager = ConfigStub({"append_trailing_space": "auto"})

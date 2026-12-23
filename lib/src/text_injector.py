@@ -151,7 +151,7 @@ _CLIPBOARD_UNSAVED = object()
 
 # A chunk starting with one of these attaches to the previous chunk: spoken
 # "comma" renders as ",", which must not follow a separating space.
-_NO_SPACE_BEFORE = set(',.?!:;…)]}\n')
+_NO_SPACE_BEFORE = set(',.?!:;…)]}\n\t')
 # ...and nothing follows these with a space.
 _NO_SPACE_AFTER = set('([{ \n\t')
 
@@ -1927,7 +1927,7 @@ except Exception:
         word; in CJK it is a stray character. "auto" decides from the final
         character alone, true/false override it.
         """
-        if text.endswith('\n'):
+        if text.endswith(('\n', '\t')):
             return False
         setting = 'auto'
         if self.config_manager:

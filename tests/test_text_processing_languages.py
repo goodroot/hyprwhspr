@@ -13,6 +13,20 @@ from tests.text_injector_helpers import ConfigStub, make_injector
 
 
 class ProcessingLanguageTests(unittest.TestCase):
+    def test_spoken_tab_survives_whitespace_normalization(self):
+        context = ProcessingContext('en')
+        for raw, expected in (
+            ('alpha tab beta', 'alpha\tbeta'),
+            ('tab', '\t'),
+            ('tab tab indented', '\t\tindented'),
+            ('alpha tab', 'alpha\t'),
+            ('alpha  \t beta', 'alpha beta'),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(preprocess_text(raw, context=context), expected)
+        disabled = ConfigStub({'symbol_replacements': False})
+        self.assertEqual(preprocess_text('alpha tab beta', disabled, context=context), 'alpha tab beta')
+
     def test_language_and_translation_matrix(self):
         for backend in ('pywhispercpp', 'local', 'cpu', 'nvidia', 'amd', 'vulkan',
                         'faster-whisper', 'rest-api', 'remote', 'realtime-ws',
@@ -192,6 +206,13 @@ class FrenchStreamTests(unittest.TestCase):
                 injector.inject_stream_chunk(handle, chunk)
             injector.end_stream(handle, submit=not cancel)
         return ''.join(pasted), injector._last_text
+
+    def test_english_tab_at_chunk_boundaries(self):
+        for chunks in (['alpha', 'tab beta'], ['alpha tab', 'beta'], ['alpha', 'tab', 'beta']):
+            with self.subTest(chunks=chunks):
+                pasted, retained = self._stream(chunks, {'language': 'en'}, ProcessingContext('en'))
+                self.assertEqual(pasted, 'alpha\tbeta')
+                self.assertEqual(retained, pasted)
 
     def test_every_french_alias_at_every_word_boundary(self):
         profile = ProcessingContext('fr').profile

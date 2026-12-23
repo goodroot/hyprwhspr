@@ -181,7 +181,7 @@ Add your own commands with [word overrides](#word-overrides). They replace prose
 ## Trailing space
 
 A transcription can be followed by a space so the next word you type doesn't
-collide with it. A final spoken line or paragraph break gets no extra space:
+collide with it. A final spoken tab, line or paragraph break gets no extra space:
 
 ```jsonc
 {
@@ -191,7 +191,7 @@ collide with it. A final spoken line or paragraph break gets no extra space:
 
 - `"auto"` checks the last character pasted: Han, Kana, Hangul and full-width punctuation (`。`, `，`) get no space
 - Everything else gets one, Thai included — it has no spaces between words, but does use them between phrases
-- Set `true` to append a space regardless of script, or `false` to disable it. A final line or paragraph break never gets an extra space, including with `true`
+- Set `true` to append a space regardless of script, or `false` to disable it. A final tab, line or paragraph break never gets an extra space, including with `true`
 - The check runs after [`post_transcription_hook`](#post-transcription-hook), on the final text
 
 ## Non-Latin scripts
