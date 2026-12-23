@@ -1927,7 +1927,7 @@ except Exception:
         word; in CJK it is a stray character. "auto" decides from the final
         character alone, true/false override it.
         """
-        if text.endswith('\n'):
+        if text.endswith(('\n', '\t')):
             return False
         setting = 'auto'
         if self.config_manager:
