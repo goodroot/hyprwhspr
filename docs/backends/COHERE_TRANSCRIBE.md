@@ -47,6 +47,32 @@ GPUs default to bfloat16; `float32` uses more memory. A `float16` setting become
 
 Models live in `~/.cache/huggingface/hub/`.
 
+## Run it on another machine
+
+To keep the model off your laptop, serve it from a GPU box on your network and point hyprwhspr at it. vLLM publishes a Cohere build with an OpenAI-style transcription endpoint:
+
+```bash
+docker run -d --name cohere-transcribe --gpus all --ipc host -p 8000:8000 \
+  -v ~/.cache/huggingface:/root/.cache/huggingface \
+  vllm/vllm-openai:cohere-asr-v2 \
+  CohereLabs/cohere-transcribe-2.0-nano-vllm \
+  --trust-remote-code --gpu-memory-utilization 0.2 --max-num-seqs 4 \
+  --api-key your-server-key
+```
+
+Use `CohereLabs/cohere-transcribe-2.0-vllm` for the full model. The image needs an NVIDIA driver with CUDA 13 support.
+
+- vLLM reserves most of the GPU by default. `--gpu-memory-utilization` caps it, so other models can share the card; raise it if the server won't start.
+- Without `--api-key` the endpoint is open to anyone who can reach the port, and Docker-published ports bypass `ufw`. Use a key, a firewall rule or a reverse proxy.
+
+Then run `hyprwhspr setup`, choose **REST API**, then **Cohere Transcribe on vLLM**. Setup asks for the server URL, the model name and a language. The model name is the one the server serves (its `--served-model-name`, if you set one).
+
+Over the network, a few things differ from running the model in hyprwhspr:
+
+- Set `language`. Very short clips can come back empty when the server has to detect it.
+- vLLM ignores the `prompt` field, so `whisper_prompt` has no effect.
+- `cohere_transcribe_mode` and the `cohere_transcribe_*` settings apply only to the local backend.
+
 ## Upgrading from 03-2026
 
 Re-run `hyprwhspr setup` to move to 2.0. The old model stays in the cache until you delete it. `hyprwhspr model status` names it.

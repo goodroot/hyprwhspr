@@ -10,6 +10,10 @@ Connect to a supported transcription API or a compatible self-hosted endpoint ov
 
 > **Note:** Cohere's API requires a `language` parameter. Set `"language": "en"` (or your language code) in your config alongside the backend selection.
 
+### Self-hosted Cohere Transcribe
+
+Run Transcribe 2.0 or Nano on your own GPU server with vLLM, then choose **Cohere Transcribe on vLLM** in `hyprwhspr setup`. Setup asks for the server URL, model name, optional key and language. See [Run it on another machine](COHERE_TRANSCRIBE.md#run-it-on-another-machine).
+
 ## OpenAI
 
 Bring an API key from OpenAI, and choose from:

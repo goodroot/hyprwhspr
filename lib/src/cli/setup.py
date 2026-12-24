@@ -356,7 +356,7 @@ def _prompt_backend_selection(existing_cfg: Optional[dict] = None):
     print("  [3] Cohere Transcribe-2  14 languages · CPU/NVIDIA")
     print("  [4] Qwen3-ASR            Chinese · Japanese · Korean · experimental")
     print("Cloud:")
-    print("  [5] REST API             OpenAI · Groq · Cohere · ElevenLabs · AssemblyAI · custom")
+    print("  [5] REST API             OpenAI · Groq · Cohere · ElevenLabs · AssemblyAI · self-hosted")
     print("  [6] Realtime WS          OpenAI · Gemini · ElevenLabs · Deepgram · self-hosted")
     print()
 
@@ -509,6 +509,16 @@ _REALTIME_SERVER_PRESETS = (
     ('Other server', 'any OpenAI Realtime-compatible endpoint', '', '', {}),
 )
 
+# Self-hosted REST server presets. 'language' asks for a language code and
+# saves it, for servers that need one (Cohere Transcribe returns nothing for
+# short clips without it). Unlisted servers use "Customize your own backend".
+_REST_SERVER_PRESETS = (
+    # (label, blurb, default URL, default model, options)
+    ('Cohere Transcribe on vLLM', 'self-hosted · 14 languages · Nano or 2.0',
+     'http://127.0.0.1:8000/v1/audio/transcriptions', 'CohereLabs/cohere-transcribe-2.0-nano-vllm',
+     {'language': True}),
+)
+
 
 def _warn_recording_mode_conflict(provider_id, custom_config, recording_mode):
     """Warn when a one-stream-per-recording protocol meets a mode that commits mid-recording."""
@@ -634,6 +644,51 @@ def _prompt_realtime_provider_model_selection():
             continue
 
 
+def _prompt_rest_server_preset(preset):
+    """
+    Prompt for a self-hosted REST server preset.
+
+    Returns:
+        Tuple of (provider_id, model_id, api_key, custom_config), or None when
+        a required answer is missing.
+    """
+    label, _blurb, default_url, default_model, options = preset
+    print(f"\n✓ Selected: {label}")
+
+    endpoint_url = Prompt.ask("Endpoint URL", default=default_url or None)
+    if not endpoint_url:
+        log_error("An endpoint URL is required")
+        return None
+    if not endpoint_url.startswith('http://') and not endpoint_url.startswith('https://'):
+        log_warning("URL should start with http:// or https://")
+        if not Confirm.ask("Continue anyway?", default=True):
+            return None
+
+    print("\nModel name as the server serves it (its --served-model-name, if set)")
+    model_name = Prompt.ask("Model", default=default_model or None)
+    if not model_name:
+        log_error("A model name is required")
+        return None
+
+    api_key = None
+    existing_key = get_credential('custom')
+    if existing_key:
+        print(f"\nFound existing API key: {mask_api_key(existing_key)}")
+        if Confirm.ask("Use existing API key?", default=True):
+            api_key = existing_key
+    if not api_key and Confirm.ask("API key? Needed if the server or a proxy in front of it checks one",
+                                   default=False):
+        api_key = getpass.getpass("Enter API key: ")
+        if api_key:
+            save_credential('custom', api_key)
+
+    custom_config = {'endpoint': endpoint_url, 'headers': {}, 'body': {'model': model_name}}
+    if options.get('language'):
+        print("\nThis server needs a language code (en, fr, de, ...); short clips come back empty without one.")
+        custom_config['language'] = Prompt.ask("Language", default='en')
+    return ('custom', model_name, api_key or None, custom_config)
+
+
 def _prompt_remote_provider_selection(filter_realtime: bool = False):
     """
     Prompt user for remote provider and model selection.
@@ -681,12 +736,18 @@ def _prompt_remote_provider_selection(filter_realtime: bool = False):
         print(f"  [{i}] {provider_name} ({model_list})")
         provider_choices.append((str(i), provider_id))
     
-    print(f"  [{len(providers_list) + 1}] Customize your own backend")
-    provider_choices.append((str(len(providers_list) + 1), 'custom'))
+    # Self-hosted presets and the custom backend are REST-only
+    server_presets = () if filter_realtime else _REST_SERVER_PRESETS
+    first_server = len(providers_list) + 1
+    for offset, (label, blurb, *_rest) in enumerate(server_presets):
+        print(f"  [{first_server + offset}] {label} - {blurb}")
+    custom_choice = first_server + len(server_presets)
+    print(f"  [{custom_choice}] Customize your own backend")
+    provider_choices.append((str(custom_choice), 'custom'))
     
     print()
     
-    choices = [str(i) for i in range(1, len(providers_list) + 2)]
+    choices = [str(i) for i in range(1, custom_choice + 1)]
     
     while True:
         try:
@@ -760,6 +821,14 @@ def _prompt_remote_provider_selection(filter_realtime: bool = False):
                 
                 return (provider_id, selected_model_id, api_key, None)
             
+            elif choice_num < custom_choice:
+                preset_result = _prompt_rest_server_preset(server_presets[choice_num - first_server])
+                if preset_result is None:
+                    if not Confirm.ask("Try again?", default=True):
+                        return None
+                    continue
+                return preset_result
+
             else:
                 # Custom backend selected
                 print("\n" + "="*60)
@@ -900,6 +969,8 @@ def _generate_remote_config(provider_id: str, model_id: Optional[str], api_key: 
         config['rest_api_provider'] = 'custom' if api_key else None
         config['rest_headers'] = custom_config.get('headers') or {}
         config['rest_body'] = custom_config.get('body') or {}
+        if custom_config.get('language'):
+            config['language'] = custom_config['language']
     else:
         # Known provider
         model_config = get_model_config(provider_id, model_id)
