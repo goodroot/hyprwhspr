@@ -542,6 +542,60 @@ class RemoteConfigSwitchTests(unittest.TestCase):
         config = setup._generate_remote_config(provider_id, model_id, api_key, custom_config)
         self.assertEqual(config['rest_api_provider'], 'custom')
 
+    def _run_rest_preset(self, answers, confirms=None, saved_key=None):
+        class Answers:
+            @staticmethod
+            def ask(prompt, choices=None, default=None, **_kwargs):
+                if choices:
+                    rest = [(p, m) for p, _n, m in setup.list_providers()
+                            if setup.get_models_for_backend(p, 'rest-api')]
+                    return str(len(rest) + 1)  # first self-hosted preset
+                return answers.get(prompt) or default
+
+        class Confirms:
+            @staticmethod
+            def ask(prompt, default=None, **_kwargs):
+                return (confirms or {}).get(prompt, default)
+
+        with (
+            mock.patch.object(setup, "Prompt", Answers),
+            mock.patch.object(setup, "Confirm", Confirms),
+            mock.patch.object(setup, "get_credential", return_value=saved_key),
+            mock.patch.object(setup, "save_credential") as save,
+            mock.patch.object(setup.getpass, "getpass", return_value="server-key"),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            result = setup._prompt_remote_provider_selection()
+        return result, save
+
+    def test_rest_cohere_preset_fills_the_server_shape(self):
+        (provider_id, model_id, api_key, custom_config), save = self._run_rest_preset({})
+        config = setup._generate_remote_config(provider_id, model_id, api_key, custom_config)
+        save.assert_not_called()
+        self.assertEqual((provider_id, model_id, api_key),
+                         ('custom', 'CohereLabs/cohere-transcribe-2.0-nano-vllm', None))
+        self.assertEqual(config['rest_endpoint_url'], 'http://127.0.0.1:8000/v1/audio/transcriptions')
+        self.assertEqual(config['rest_body'], {'model': 'CohereLabs/cohere-transcribe-2.0-nano-vllm'})
+        self.assertEqual(config['rest_headers'], {})
+        self.assertIsNone(config['rest_api_provider'])
+        self.assertEqual(config['language'], 'en')
+
+    def test_rest_cohere_preset_with_key_and_served_name(self):
+        answers = {'Endpoint URL': 'https://llm.example.lan/v1/audio/transcriptions',
+                   'Model': 'transcribe-nano', 'Language': 'fr'}
+        confirms = {'API key? Needed if the server or a proxy in front of it checks one': True}
+        (provider_id, model_id, api_key, custom_config), save = self._run_rest_preset(answers, confirms)
+        config = setup._generate_remote_config(provider_id, model_id, api_key, custom_config)
+        save.assert_called_once_with('custom', 'server-key')
+        self.assertEqual(config['rest_api_provider'], 'custom')
+        self.assertEqual(config['rest_endpoint_url'], 'https://llm.example.lan/v1/audio/transcriptions')
+        self.assertEqual(config['rest_body'], {'model': 'transcribe-nano'})
+        self.assertEqual(config['language'], 'fr')
+
+    def test_rest_custom_backend_leaves_language_alone(self):
+        config = self._switch({'language': 'de'}, 'custom', None, None, {'endpoint': 'http://localhost:9000/asr'})
+        self.assertEqual(config['language'], 'de')
+
     def test_rest_elevenlabs_scribe_v2_config(self):
         config = self._switch({}, 'elevenlabs', 'scribe_v2', 'el-key')
         self.assertEqual(config['rest_endpoint_url'], 'https://api.elevenlabs.io/v1/speech-to-text')
