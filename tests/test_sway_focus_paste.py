@@ -500,6 +500,30 @@ class LookupRoutingTests(unittest.TestCase):
         with patch.object(patched_injector.subprocess, 'run', return_value=Mock(returncode=0, stdout='{"app_id":"kitty"}')):
             self.assertEqual(i._get_active_window_info()['source'], 'niri')
 
+    def test_umbriel_answers_when_niri_is_absent(self):
+        i = make_injector()
+
+        def run(cmd, **_kwargs):
+            if cmd[0] == 'umbriel':
+                return Mock(returncode=0, stdout='{"app_id":"kitty","title":"~"}')
+            raise FileNotFoundError(cmd[0])
+
+        with patch.object(patched_injector.shutil, 'which',
+                          side_effect=lambda name: '/run/current-system/sw/bin/umbriel' if name == 'umbriel' else None), \
+                patch.object(patched_injector.subprocess, 'run', side_effect=run):
+            info = i._get_active_window_info()
+        self.assertEqual(info, {'class': 'kitty', 'title': '~', 'source': 'umbriel'})
+        self.assertEqual(i._resolve_paste_chord(info)[0], 'ctrl+shift+v')
+
+    def test_umbriel_not_probed_when_absent(self):
+        i = make_injector()
+        with patch.object(patched_injector.shutil, 'which', return_value=None), \
+                patch.dict(os.environ, {}, clear=True), \
+                patch.object(patched_injector.subprocess, 'run',
+                             return_value=Mock(returncode=1, stdout='')) as run:
+            self.assertIsNone(i._get_active_window_info())
+        self.assertNotIn('umbriel', [c.args[0][0] for c in run.call_args_list])
+
     def test_chords_resolve_from_sway_identity(self):
         i = make_injector()
         self.assertEqual(i._resolve_paste_chord({'class': 'kitty', 'source': 'sway'})[0], 'ctrl+shift+v')
