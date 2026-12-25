@@ -9,7 +9,7 @@ module are not included yet. The OSD keeps its usual compositor requirements; se
 
 In daily use on NixOS unstable with the Umbriel compositor and Noctalia shell:
 the module and its permissions, the service at login, both Cohere models on CPU,
-paste, and the Noctalia integration. [Issue reports](https://github.com/goodroot/hyprwhspr/issues)
+paste, the mic OSD, and the Noctalia integration. [Issue reports](https://github.com/goodroot/hyprwhspr/issues)
 are welcome; include your NixOS version, compositor, and steps to reproduce.
 
 ## Build or install the package
