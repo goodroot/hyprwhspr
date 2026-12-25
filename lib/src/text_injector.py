@@ -616,6 +616,25 @@ class TextInjector:
         except Exception:
             pass
 
+        # Umbriel (niri-style IPC)
+        if shutil.which('umbriel'):
+            try:
+                result = subprocess.run(
+                    ['umbriel', 'focused-window', '--json'],
+                    capture_output=True, text=True, timeout=0.5
+                )
+                if result.returncode == 0:
+                    window = json.loads(result.stdout)
+                    app_id = window.get('app_id') if isinstance(window, dict) else None
+                    if app_id:
+                        return {
+                            'class': app_id,
+                            'title': window.get('title', ''),
+                            'source': 'umbriel',
+                        }
+            except Exception:
+                pass
+
         # Hyprland
         try:
             result = subprocess.run(
