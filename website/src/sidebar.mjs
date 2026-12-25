@@ -32,7 +32,7 @@ export const sidebar = [
   },
   {
     label: 'Integrations',
-    items: ['docs/integrations/waybar', 'docs/integrations/noctalia', 'docs/integrations/quickshell', 'docs/integrations/desktops', { slug: 'docs/integrations/nix', badge: 'beta' }],
+    items: ['docs/integrations/waybar', 'docs/integrations/noctalia', 'docs/integrations/quickshell', 'docs/integrations/desktops', 'docs/integrations/nix'],
   },
   {
     label: 'Maintain',
