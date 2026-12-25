@@ -26,6 +26,38 @@ _ENV_PATTERN = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)\}')
 ENGLISH_PROMPT = 'Transcribe with proper capitalization, including sentence beginnings, proper nouns, titles, and standard English capitalization rules.'
 
 
+def write_json_atomic(path: Path, data: Any) -> None:
+    """Write JSON beside `path`, then atomically replace it.
+
+    Writing in place can truncate the user's only configuration if
+    serialization, disk I/O, or the process fails partway through.
+    Raises OSError/TypeError on failure; `path` is then untouched.
+    """
+    path = Path(path)
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode='w',
+            encoding='utf-8',
+            dir=path.parent,
+            prefix=f'.{path.name}.',
+            suffix='.tmp',
+            delete=False,
+        ) as f:
+            temp_path = Path(f.name)
+            json.dump(data, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp_path, path)
+        temp_path = None
+    finally:
+        if temp_path is not None:
+            try:
+                temp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def expand_env(value: Any) -> Any:
     """Recursively expand ${VAR} in strings. Non-strings pass through."""
     if isinstance(value, str):
@@ -374,29 +406,12 @@ class ConfigManager:
     
     def save_config(self) -> bool:
         """Save current configuration to file (sparse: only non-default keys + $schema)"""
-        temp_path = None
         try:
             sparse = {"$schema": self.SCHEMA_URL}
             for key, value in self.config.items():
                 if key not in self.default_config or self.default_config[key] != value:
                     sparse[key] = value
-            # Serialize beside the destination, then atomically replace it. Writing
-            # directly to config.json can truncate the user's only configuration if
-            # serialization, disk I/O, or the process fails partway through.
-            with tempfile.NamedTemporaryFile(
-                mode='w',
-                encoding='utf-8',
-                dir=self.config_dir,
-                prefix=f'.{self.config_file.name}.',
-                suffix='.tmp',
-                delete=False,
-            ) as f:
-                temp_path = Path(f.name)
-                json.dump(sparse, f, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(temp_path, self.config_file)
-            temp_path = None
+            write_json_atomic(self.config_file, sparse)
             # Both uninstallers read this receipt, so record regardless of flavour.
             # The config is already committed; bookkeeping must not fail the save.
             try:
@@ -413,13 +428,7 @@ class ConfigManager:
         except Exception as e:
             print(f"Error: Could not save configuration: {e}")
             return False
-        finally:
-            if temp_path is not None:
-                try:
-                    temp_path.unlink(missing_ok=True)
-                except Exception:
-                    pass
-    
+
     def get_setting(self, key: str, default: Any = None) -> Any:
         """Get a configuration setting with environment variable expansion applied.
 

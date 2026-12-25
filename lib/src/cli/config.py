@@ -7,16 +7,15 @@ import re
 import json
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 from typing import Optional
 
 from rich.prompt import Prompt, Confirm
 
 try:
-    from ..config_manager import ConfigManager, build_default_config, normalize_legacy_config
+    from ..config_manager import ConfigManager, build_default_config, normalize_legacy_config, write_json_atomic
 except ImportError:
-    from config_manager import ConfigManager, build_default_config, normalize_legacy_config
+    from config_manager import ConfigManager, build_default_config, normalize_legacy_config, write_json_atomic
 
 try:
     from ..output_control import log_info, log_success, log_warning, log_error
@@ -313,23 +312,11 @@ def set_config_value(key: str, raw_value: str) -> bool:
         return False
 
     config[key] = value
-    temp_path = None
     try:
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=config_file.parent,
-                                         prefix=f'.{config_file.name}.', suffix='.tmp',
-                                         delete=False) as f:
-            temp_path = Path(f.name)
-            json.dump(config, f, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(temp_path, config_file)
-        temp_path = None
-    except OSError as e:
+        write_json_atomic(config_file, config)
+    except (OSError, TypeError) as e:
         log_error(f"Failed to write config: {e}")
         return False
-    finally:
-        if temp_path is not None:
-            temp_path.unlink(missing_ok=True)
 
     log_success(f"{key} = {json.dumps(value)}")
     if key in _MODEL_KEYS or key.endswith('_model'):
