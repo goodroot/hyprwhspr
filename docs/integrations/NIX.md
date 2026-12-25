@@ -1,14 +1,16 @@
-# Nix and NixOS (beta)
+# Nix and NixOS
 
-Nix support is **beta**. We'd appreciate [issue reports](https://github.com/goodroot/hyprwhspr/issues)
-with your NixOS/distro version, compositor, and steps to reproduce.
-
-The flake provides an `x86_64-linux` package with **Cohere Transcribe 2.0 Nano on CPU**
-as the starting model for new configurations, plus Whisper.cpp CPU,
-desktop integration tools, and the GTK4 mic OSD. Qwen3-ASR is
+The flake provides an `x86_64-linux` package and a NixOS module. New
+configurations start with **Cohere Transcribe 2.0 Nano on CPU**; Whisper.cpp CPU,
+desktop integration tools, and the GTK4 mic OSD are included, and Qwen3-ASR is
 [optional](#optional-qwen3-asr). Other backends, ARM packages, and a Home Manager
-module are not included in this version.
-The OSD retains its usual compositor requirements; see [desktop integration](DESKTOPS.md).
+module are not included yet. The OSD keeps its usual compositor requirements; see
+[desktop integration](DESKTOPS.md).
+
+In daily use on NixOS unstable with the Umbriel compositor and Noctalia shell:
+the module and its permissions, the service at login, both Cohere models on CPU,
+paste, the mic OSD, and the Noctalia integration. [Issue reports](https://github.com/goodroot/hyprwhspr/issues)
+are welcome; include your NixOS version, compositor, and steps to reproduce.
 
 ## Build or install the package
 
@@ -70,77 +72,95 @@ service: hyprwhspr manages its own private ydotoold process.
 
 ## First run
 
-Create your user configuration, adjust it, then explicitly download its selected model:
+After the module is enabled and you have logged back in:
 
 ```bash
-hyprwhspr config init
-hyprwhspr config set language en          # optional; see command line docs
-hyprwhspr model download
+hyprwhspr config init                       # starts with Cohere 2.0 Nano on CPU
+hyprwhspr config set language en            # optional; null means auto-detect
+hyprwhspr model download                    # ~0.9 GB, once
+systemctl --user start hyprwhspr
 ```
+
+Press **Super+Alt+D** to dictate. To change it:
+`hyprwhspr config set primary_shortcut SUPER+D`, then `hyprwhspr systemd restart`.
 
 `hyprwhspr config set` checks each value against the schema and changes only that
 key; see [command line](../usage/CLI.md#settings). `hyprwhspr config edit` opens the
-whole file; set `EDITOR` if your editor is not `nano`. Only a missing configuration gets the
-new starting selection: `cohere-transcribe`, `2.0-nano`, and `cpu`. Existing
-configurations are preserved, including sparse files that still resolve to
-Whisper.cpp. Updating the package does not migrate your selection.
+whole file (set `EDITOR` if yours is not `nano`). `hyprwhspr systemd status` shows the
+service.
 
-Nano downloads about 0.9 GB; on CPU, allow roughly **1.8 GB of RAM for weights
-plus inference overhead**. Before first use, run `hyprwhspr model download`;
-no weights are downloaded during builds, host setup, or service activation.
-Interrupted downloads resume using the Hugging Face cache.
+On later logins the module starts the service with `graphical-session.target`,
+for listed users whose configuration exists. Your compositor must activate that
+target and import its display variables into the user service manager. If it
+does not, have its startup hook run `systemctl --user import-environment` for the
+variables it sets (for example `WAYLAND_DISPLAY`, `DISPLAY`,
+`HYPRLAND_INSTANCE_SIGNATURE`, or `SWAYSOCK`), then start the target. See
+[desktop integration](DESKTOPS.md) for compositor-specific setup.
 
-To explicitly migrate an existing configuration, set these fields (your other
-settings are kept), then run `hyprwhspr model download` and restart the service:
+Without the module, run `hyprwhspr` or `nix run .` in your graphical session once
+configuration and permissions are in place.
+
+## Models
+
+Only a missing configuration gets the Nano starting selection. Existing
+configurations are kept as they are, including sparse files that still resolve
+to Whisper.cpp, and package updates never change your selection. No weights are
+downloaded during builds, host setup, or service activation; interrupted
+downloads resume from the Hugging Face cache.
+
+Nano downloads about 0.9 GB; allow roughly **1.8 GB of RAM** for weights plus
+inference overhead. To move an existing configuration to Nano:
 
 ```bash
 hyprwhspr config set transcription_backend cohere-transcribe
 hyprwhspr config set cohere_transcribe_model 2.0-nano
 hyprwhspr config set cohere_transcribe_device cpu
+hyprwhspr model download
+hyprwhspr systemd restart
 ```
 
-Full Cohere 2.0 is an explicit CPU choice:
-`hyprwhspr config set cohere_transcribe_model 2.0`, then download again. It needs roughly **8.6 GB of RAM for weights plus
-inference overhead** (~4.3 GB download). The packaged PyTorch has no CUDA support.
-For Whisper.cpp, set `transcription_backend` to `"cpu"` or `"pywhispercpp"` and
-`model` to `"base"`, then run `hyprwhspr model download`. Downloading another model
-by name does not change your configured selection.
-
-Start the NixOS user service after configuration and model download:
+Full Cohere 2.0 is an explicit CPU choice: about 4.3 GB to download and roughly
+**8.6 GB of RAM** for weights plus inference overhead. The packaged PyTorch has
+no CUDA support.
 
 ```bash
-systemctl --user start hyprwhspr
-hyprwhspr systemd status
+hyprwhspr config set cohere_transcribe_model 2.0
+hyprwhspr model download
 ```
 
-The module starts the service with `graphical-session.target` on later logins,
-only for listed users and only when their configuration exists. Your compositor
-must activate that target and import its display variables into the user service
-manager. If your session does not do this, configure its startup hook to import
-the variables it sets (for example `WAYLAND_DISPLAY`, `DISPLAY`,
-`HYPRLAND_INSTANCE_SIGNATURE`, or `SWAYSOCK`) using
-`systemctl --user import-environment`, then start the graphical session target.
-See [desktop integration](DESKTOPS.md) for compositor-specific setup.
+For Whisper.cpp:
 
-For a foreground run without the module, invoke `hyprwhspr` or `nix run .` in
-your graphical session after completing the configuration and permissions setup.
-The default recording shortcut is **Super+Alt+D**.
+```bash
+hyprwhspr config set transcription_backend cpu
+hyprwhspr config set model base
+hyprwhspr model download
+```
+
+Restart the service after any change. `hyprwhspr model download NAME` fetches
+another model without changing your selection.
+
+## Desktop integration
 
 `hyprwhspr waybar install` and `hyprwhspr noctalia install` point at your profile's
 `hyprwhspr-tray`, so they survive updates and garbage collection. For a Hyprland
 keybinding, add `exec, hyprwhspr-tray record` to your configuration.
 
-Configuration stays in `$XDG_CONFIG_HOME/hyprwhspr` (normally
-`~/.config/hyprwhspr`). Whisper models stay in
-`$XDG_DATA_HOME/pywhispercpp/models` (normally `~/.local/share/pywhispercpp/models`).
-Cohere weights use the Hugging Face cache (`HF_HUB_CACHE`, otherwise
-`$HF_HOME/hub`, normally `~/.cache/huggingface/hub`). Models, credentials, and
-user settings are never placed in the Nix store. Downloads reuse the packaged
-Python environment; there is no separate Cohere venv. Missing weights call for
-`hyprwhspr model download`; missing or outdated dependencies call for rebuilding
-the Nix package.
+Home Manager will not replace a file it did not create. If another tool already
+wrote a config you now declare (Noctalia's `kitty.conf`, say), move it aside
+before switching.
 
-## Optional qwen3-asr
+## Where files live
+
+Configuration: `$XDG_CONFIG_HOME/hyprwhspr` (normally `~/.config/hyprwhspr`).
+Whisper models: `$XDG_DATA_HOME/pywhispercpp/models` (normally
+`~/.local/share/pywhispercpp/models`). Cohere weights: the Hugging Face cache
+(`HF_HUB_CACHE`, otherwise `$HF_HOME/hub`, normally `~/.cache/huggingface/hub`).
+
+Models, credentials, and settings never go in the Nix store. Downloads use the
+packaged Python; there is no separate venv. Missing weights call for
+`hyprwhspr model download`; missing or outdated dependencies call for a rebuild.
+
+## Optional Qwen3-ASR
 
 Both standard and Qwen-enabled packages include Cohere and Whisper.cpp CPU.
 Add Qwen3-ASR with the module:
@@ -197,5 +217,5 @@ processor, verify CPU-only PyTorch and new configuration values, exercise model
 listing/status without weights, verify packaged dependencies and OSD
 library discovery, exercise configuration commands without a user venv, and
 validate the NixOS service and permissions. They do not download models, capture
-audio, or start a desktop service. Live transcription, paste, and OSD behavior
-still require testing in a NixOS desktop session.
+audio, or start a desktop service; transcription, paste, and the OSD need a live
+NixOS desktop session.
