@@ -591,6 +591,26 @@ class TextInjector:
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return False
 
+    # (command, source, probe only when installed). niri is always probed, as before.
+    _NIRI_STYLE_FOCUS_PROBES = (
+        (('niri', 'msg', '--json', 'focused-window'), 'niri', False),
+        (('umbriel', 'focused-window', '--json'), 'umbriel', True),
+    )
+
+    @staticmethod
+    def _niri_style_focused_window(command, source) -> Optional[Dict[str, Any]]:
+        """Ask a niri-style IPC for the focused window: JSON with app_id and title."""
+        try:
+            result = subprocess.run(list(command), capture_output=True, text=True, timeout=0.5)
+            if result.returncode == 0:
+                window = json.loads(result.stdout)
+                app_id = window.get('app_id') if isinstance(window, dict) else None
+                if app_id:
+                    return {'class': app_id, 'title': window.get('title', ''), 'source': source}
+        except Exception:
+            pass
+        return None
+
     def _get_active_window_info(self) -> Optional[Dict[str, Any]]:
         """Get active window info, trying multiple compositor APIs."""
         # WHY: under Sway, XWayland's last active window can be stale while a
@@ -598,23 +618,13 @@ class TextInjector:
         if self._sway is not None:
             return self._sway.lookup()[0]
 
-        # Niri
-        try:
-            result = subprocess.run(
-                ['niri', 'msg', '--json', 'focused-window'],
-                capture_output=True, text=True, timeout=0.5
-            )
-            if result.returncode == 0:
-                window = json.loads(result.stdout)
-                app_id = window.get('app_id')
-                if app_id:
-                    return {
-                        'class': app_id,
-                        'title': window.get('title', ''),
-                        'source': 'niri',
-                    }
-        except Exception:
-            pass
+        # niri, and compositors that mirror its IPC (Umbriel)
+        for command, source, needs_install in self._NIRI_STYLE_FOCUS_PROBES:
+            if needs_install and not shutil.which(command[0]):
+                continue
+            window = self._niri_style_focused_window(command, source)
+            if window is not None:
+                return window
 
         # Hyprland
         try:

@@ -414,7 +414,7 @@ class AudioCapture:
         elif old_device_id is not None:
             self._stop_keepalive()
             self._clear_sd_default_input()
-            log(f"[PULSE] No concrete PortAudio match for default input ({reason}); using PortAudio default")
+            log(f"[PULSE] Following system default input via PortAudio ({reason})")
             return True
 
         try:
@@ -423,7 +423,7 @@ class AudioCapture:
                 if old_device_id is not None:
                     self._stop_keepalive()
                 self._clear_sd_default_input()
-                log(f"[PULSE] No concrete PortAudio match for default input ({reason}); using PortAudio default")
+                log(f"[PULSE] Following system default input via PortAudio ({reason})")
                 return False
             if old_device_id != self.device_id:
                 self._stop_keepalive()
