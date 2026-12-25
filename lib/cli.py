@@ -109,6 +109,11 @@ def main():
     validate_parser = config_subparsers.add_parser('validate', help='Validate configuration without changes')
     validate_parser.add_argument('--json', action='store_true', dest='json_output')
     config_subparsers.add_parser('init', help='Create default config')
+    config_get_parser = config_subparsers.add_parser('get', help='Print one setting as JSON')
+    config_get_parser.add_argument('key', help='Config key, e.g. language')
+    config_set_parser = config_subparsers.add_parser('set', help='Set one setting, checked against the schema')
+    config_set_parser.add_argument('key', help='Config key, e.g. language')
+    config_set_parser.add_argument('value', help='JSON value (true, 2, null, "en") or a bare string')
     config_show_parser = config_subparsers.add_parser('show', help='Display current config')
     config_show_parser.add_argument('--all', action='store_true', dest='show_all', help='Show all settings including defaults')
     config_subparsers.add_parser('edit', help='Open config in editor')
@@ -326,7 +331,9 @@ def main():
                 from diagnostics import run_diagnostics
                 sys.exit(run_diagnostics(json_output=args.json_output))
             from cli.config import config_command
-            config_command(args.config_action, show_all=getattr(args, 'show_all', False))
+            if config_command(args.config_action, show_all=getattr(args, 'show_all', False),
+                              key=getattr(args, 'key', None), value=getattr(args, 'value', None)) is False:
+                sys.exit(1)
         elif args.command == 'waybar':
             if not args.waybar_action:
                 waybar_parser.print_help()
