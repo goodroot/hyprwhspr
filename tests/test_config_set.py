@@ -21,6 +21,10 @@ class ConfigSetTests(unittest.TestCase):
         patcher = mock.patch.object(config, "USER_CONFIG_DIR", self.dir)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # CI sets HYPRWHSPR_ROOT to a missing path; pin the repo's schema.
+        schema = mock.patch.object(config, "SCHEMA_FILE", ROOT / "share" / "config.schema.json")
+        schema.start()
+        self.addCleanup(schema.stop)
         self.addCleanup(self._tmp.cleanup)
         for name in ("log_info", "log_success", "log_error"):
             p = mock.patch.object(config, name)
