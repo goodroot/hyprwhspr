@@ -70,15 +70,17 @@ service: hyprwhspr manages its own private ydotoold process.
 
 ## First run
 
-Create and edit your user configuration, then explicitly download its selected model:
+Create your user configuration, adjust it, then explicitly download its selected model:
 
 ```bash
 hyprwhspr config init
-hyprwhspr config edit
+hyprwhspr config set language en          # optional; see command line docs
 hyprwhspr model download
 ```
 
-Set `EDITOR` if your editor is not `nano`. Only a missing configuration gets the
+`hyprwhspr config set` checks each value against the schema and changes only that
+key; see [command line](../usage/CLI.md#settings). `hyprwhspr config edit` opens the
+whole file; set `EDITOR` if your editor is not `nano`. Only a missing configuration gets the
 new starting selection: `cohere-transcribe`, `2.0-nano`, and `cpu`. Existing
 configurations are preserved, including sparse files that still resolve to
 Whisper.cpp. Updating the package does not migrate your selection.
@@ -88,20 +90,17 @@ plus inference overhead**. Before first use, run `hyprwhspr model download`;
 no weights are downloaded during builds, host setup, or service activation.
 Interrupted downloads resume using the Hugging Face cache.
 
-To explicitly migrate an existing configuration, edit these fields while
-preserving your other settings, then run `hyprwhspr model download` and restart
-the service:
+To explicitly migrate an existing configuration, set these fields (your other
+settings are kept), then run `hyprwhspr model download` and restart the service:
 
-```json
-{
-  "transcription_backend": "cohere-transcribe",
-  "cohere_transcribe_model": "2.0-nano",
-  "cohere_transcribe_device": "cpu"
-}
+```bash
+hyprwhspr config set transcription_backend cohere-transcribe
+hyprwhspr config set cohere_transcribe_model 2.0-nano
+hyprwhspr config set cohere_transcribe_device cpu
 ```
 
-Full Cohere 2.0 is an explicit CPU choice: set `cohere_transcribe_model` to
-`"2.0"` and download again. It needs roughly **8.6 GB of RAM for weights plus
+Full Cohere 2.0 is an explicit CPU choice:
+`hyprwhspr config set cohere_transcribe_model 2.0`, then download again. It needs roughly **8.6 GB of RAM for weights plus
 inference overhead** (~4.3 GB download). The packaged PyTorch has no CUDA support.
 For Whisper.cpp, set `transcription_backend` to `"cpu"` or `"pywhispercpp"` and
 `model` to `"base"`, then run `hyprwhspr model download`. Downloading another model
@@ -152,10 +151,10 @@ services.hyprwhspr.extraBackends = [ "qwen3-asr" ];
 
 Without the module, build `packages.x86_64-linux.hyprwhspr-qwen`.
 
-Rebuild. Set `"transcription_backend": "qwen3-asr"`, then fetch a model:
+Rebuild, select the backend, then fetch a model:
 
 ```bash
-hyprwhspr config edit
+hyprwhspr config set transcription_backend qwen3-asr
 hyprwhspr model download 1.7b-q8_0
 ```
 

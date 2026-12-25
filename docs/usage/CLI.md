@@ -84,6 +84,18 @@ Without a name, Whisper fetches `model` and faster-whisper fetches `faster_whisp
 
 Direct model downloads for whisper.cpp, Qwen3-ASR, and Parakeet.cpp are checked against their published checksums before replacing existing files. A download that stops sending data for 60 seconds fails. A slow one keeps going. A failed download leaves your old file in place; run the same command to start again. Faster-whisper uses its own Hugging Face download and cache handling.
 
+## Settings
+
+```bash
+hyprwhspr config get language
+hyprwhspr config set language en
+hyprwhspr config set primary_shortcut SUPER+D
+hyprwhspr config set cohere_transcribe_model 2.0
+hyprwhspr config set language null    # back to auto-detect
+```
+
+`set` checks the value against the [config schema](https://github.com/goodroot/hyprwhspr/blob/main/share/config.schema.json) and changes only that key. Values are read as JSON (`true`, `3`, `null`, `"en"`), else as plain text. Unknown keys and invalid values are refused. `get` prints the file's value, or the default. Restart the service to apply; a new model also needs `hyprwhspr model download`.
+
 ## Automated setup
 
 ```bash
