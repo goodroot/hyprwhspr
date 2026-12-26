@@ -286,6 +286,37 @@ class CohereReinitializeTests(unittest.TestCase):
         self.assertEqual(events, ["collect", "load_processor", "load_model", "move_model"])
         torch.cuda.empty_cache.assert_not_called()
 
+    def test_cpu_uses_bfloat16_only_where_it_is_native(self):
+        def missing(torch):
+            del torch.cpu._is_avx512_bf16_supported
+
+        def answers(**result):
+            return lambda torch: torch.cpu._is_avx512_bf16_supported.configure_mock(**result)
+
+        for name, cpu, setting, expected in (
+            ("native", answers(return_value=True), "bfloat16", "bfloat16"),
+            ("native, float16 setting", answers(return_value=True), "float16", "bfloat16"),
+            ("native, forced float32", answers(return_value=True), "float32", "float32"),
+            ("not native", answers(return_value=False), "bfloat16", "float32"),
+            ("check raises", answers(side_effect=RuntimeError("no cpuinfo")), "bfloat16", "float32"),
+            ("check removed from torch", missing, "bfloat16", "float32"),
+        ):
+            with self.subTest(name):
+                torch, _, _, _ = self._modules(False, [])
+                cpu(torch)
+                backend = CohereBackend(FakeManager(FakeConfig({
+                    "cohere_transcribe_device": "cpu", "cohere_transcribe_dtype": setting,
+                })))
+                self.assertEqual(backend._device(torch), ("cpu", expected))
+
+    def test_cuda_dtype_ignores_the_cpu(self):
+        for setting, expected in (("bfloat16", "bfloat16"), ("float32", "float32")):
+            with self.subTest(setting):
+                torch, _, _, _ = self._modules(True, [])
+                torch.cpu._is_avx512_bf16_supported.return_value = False
+                backend = CohereBackend(FakeManager(FakeConfig({"cohere_transcribe_dtype": setting})))
+                self.assertEqual(backend._device(torch), ("cuda", expected))
+
     def test_threads_setting_applies_on_cpu_only(self):
         for device, cuda in (("cpu", False), ("cuda", True)):
             with self.subTest(device=device):

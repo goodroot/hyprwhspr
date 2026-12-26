@@ -425,7 +425,7 @@ def list_cohere_transcribe_models(config=None):
     print(f"  - {'auto':<9} 2.0 on NVIDIA with 6 GB or more, else Nano · here: {COHERE_MODELS[auto][2]}{marker}")
     print()
     print("Storage: ~/.cache/huggingface/hub/")
-    print("Precision: bfloat16 on GPU, float32 on CPU")
+    print("Precision: bfloat16 on GPU and on CPUs with native support, else float32")
 
 
 def ensure_cohere_model(setting=None, config=None):

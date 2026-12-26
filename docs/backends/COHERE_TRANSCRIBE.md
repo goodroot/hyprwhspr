@@ -22,6 +22,8 @@ Error rates are Cohere's own figures. See the [release notes](https://cohere.com
 
 Start with Nano. 2.0 makes about one fewer mistake every 120 words.
 
+On a CPU with native bfloat16, such as AMD Zen 4 and newer, both models take about half the memory and half the time shown. To check: `lscpu | grep avx512_bf16`.
+
 Measured with the [Nix package](../integrations/NIX.md) on a Ryzen 9 9950X and RTX 4070 Ti SUPER; other hardware and installs differ. Storage includes the Python environment.
 
 **Supported languages:** English, German, French, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Arabic, Vietnamese, Chinese, Japanese, Korean
@@ -38,7 +40,7 @@ For automatic selection, run `hyprwhspr setup auto`. To choose yourself, run `hy
 
 Setup downloads the model. No Hugging Face token is needed. Behind a slow or blocked link, set `HF_ENDPOINT` to a Hugging Face mirror before running setup.
 
-Auto checks total GPU memory, not currently free memory. Nano can also run on a smaller NVIDIA GPU. On CPU, Nano uses about 3.4 GB of RAM. See [which to choose](#which-to-choose) and [memory requirements](MEMORY.md).
+Auto checks total GPU memory, not currently free memory. Nano can also run on a smaller NVIDIA GPU. On CPU, Nano uses up to 3.4 GB of RAM. See [which to choose](#which-to-choose) and [memory requirements](MEMORY.md).
 
 To switch models later, run setup again and choose the model. `hyprwhspr model download 2.0` only downloads it; it does not change your configured model.
 
@@ -56,7 +58,7 @@ To switch models later, run setup again and choose the model. `hyprwhspr model d
 
 `clean` drops fillers and false starts. `verbatim` keeps every word.
 
-GPUs default to bfloat16; `float32` uses more memory. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPU runs float32, on up to 8 threads; set `threads` to change that.
+GPUs default to bfloat16; `float32` uses more memory. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPUs run bfloat16 where it is native and float32 elsewhere, on up to 8 threads; set `threads` to change that.
 
 Models live in `~/.cache/huggingface/hub/`.
 

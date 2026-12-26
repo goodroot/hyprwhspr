@@ -20,14 +20,14 @@ Roughly, at default settings:
 | Cohere Transcribe 2.0 | Cohere Transcribe | ~4.3 GB on GPU · ~8.6 GB on CPU |
 | — | [REST API](REST_API.md) · [Realtime WebSocket](REALTIME_WEBSOCKET.md) | none |
 
-Whisper and Cohere figures are weight sizes; allow additional memory for inference. In use, Cohere on CPU reached ~3.4 GB for Nano and ~13 GB for 2.0; on NVIDIA, ~1.5 GB and ~5 GB. Cohere's Auto model choice selects full 2.0 on NVIDIA with at least 6 GB of total VRAM, or Nano otherwise. It does not check how much VRAM other applications are using. Qwen3-ASR's context adds ~0.9 GB at the default 8192 tokens.
+Whisper and Cohere figures are weight sizes; allow additional memory for inference. In use, Cohere on CPU reached ~3.4 GB for Nano and ~13 GB for 2.0; a CPU with native bfloat16 needs about half that. On NVIDIA, ~1.5 GB and ~5 GB. Cohere's Auto model choice selects full 2.0 on NVIDIA with at least 6 GB of total VRAM, or Nano otherwise. It does not check how much VRAM other applications are using. Qwen3-ASR's context adds ~0.9 GB at the default 8192 tokens.
 
 ## Spending less
 
 - **Smaller model.** Whisper `base` or `small`, Qwen3-ASR `0.6b-q8_0`, Cohere `2.0-nano`.
 - **Quantize.** Parakeet runs `int8` by default (`onnx_asr_quantization`); keep it. faster-whisper's `auto` compute type is `int8`; `float16` and `float32` cost more.
 - **Keep Parakeet's batch at 1.** `onnx_asr_vad_batch_size` trades memory for speed on long GPU recordings. Larger batches can hold several GB.
-- **Keep Cohere on bfloat16.** Its GPU default. `float32` doubles the footprint.
+- **Keep Cohere on bfloat16.** The default. `float32` doubles the footprint. CPUs without native bfloat16 use `float32` regardless.
 - **Trim Qwen3-ASR's context.** `qwen3_asr_ctx_size` sizes the KV cache, ~112 KiB per token on the 1.7B. `null` means llama.cpp's 32000, ~3.5 GB.
 - **Move to CPU.** Frees VRAM, spends RAM.
 - **Go remote.** A cloud or self-hosted backend keeps memory off this machine.
