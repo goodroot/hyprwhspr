@@ -169,8 +169,9 @@ services.hyprwhspr.cudaSupport = true;
 ```
 
 Without the module, build `packages.x86_64-linux.hyprwhspr-cuda`. This adds about
-9 GB of unfree NVIDIA libraries and needs a working driver. If the first build
-runs short of memory, add `--max-jobs 2`.
+9 GB of unfree NVIDIA libraries and needs a working driver; the rebuild warns if
+`services.xserver.videoDrivers` lacks `"nvidia"`. If the first build runs short
+of memory, add `--max-jobs 2`.
 
 Rebuild, then let an existing configuration use the GPU:
 

@@ -58,6 +58,11 @@ in {
         '';
       }
     ];
+    # A warning, not an assertion: headless and unusual driver setups still build.
+    warnings = lib.optional (cfg.cudaSupport
+        && !(builtins.elem "nvidia" config.services.xserver.videoDrivers)
+        && !config.hardware.nvidia.datacenter.enable)
+      ''services.hyprwhspr.cudaSupport needs the NVIDIA driver: add "nvidia" to services.xserver.videoDrivers. Without it, Cohere runs on CPU.'';
     environment.systemPackages = [ cfg.package ];
     boot.kernelModules = [ "uinput" ];
     services.udev.extraRules = ''

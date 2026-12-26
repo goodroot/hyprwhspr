@@ -12,6 +12,9 @@ let
   # Evaluated only: building it downloads several GB of NVIDIA libraries.
   cuda = (evaluate { services.hyprwhspr = { enable = true; users = [ "alice" ]; cudaSupport = true; }; }).config;
   cudaOverridden = (evaluate { services.hyprwhspr = { enable = true; users = [ "alice" ]; cudaSupport = true; inherit package; }; }).config;
+  cudaWithDriver = (evaluate { services.hyprwhspr = { enable = true; users = [ "alice" ]; cudaSupport = true; };
+    services.xserver.videoDrivers = [ "nvidia" ]; }).config;
+  ownWarnings = config: builtins.filter (pkgs.lib.hasPrefix "services.hyprwhspr") config.warnings;
   packageFailures = config: builtins.filter (a: !a.assertion && pkgs.lib.hasPrefix "services.hyprwhspr.extraBackends" a.message) config.assertions;
   disabled = (evaluate {}).config;
   empty = (evaluate { services.hyprwhspr.enable = true; }).config;
@@ -133,6 +136,9 @@ in {
     assert cudaPackage.nixBackends == package.nixBackends;
     assert cuda.systemd.user.services.hyprwhspr.serviceConfig.ExecStart == "${cudaPackage}/bin/hyprwhspr";
     assert packageFailures cuda == [];
+    assert ownWarnings enabled == [];
+    assert ownWarnings cuda != [];
+    assert ownWarnings cudaWithDriver == [];
     assert packageFailures cudaOverridden != [];
     assert ownFailures enabled == [];
     assert ownFailures empty != [];
