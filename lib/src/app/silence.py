@@ -1,8 +1,10 @@
 """Continuous-mode paste on pause and auto-stop on silence."""
 
 import threading
+import time
 
 from text_injector import InjectionOutcome
+from dictation_timing import format_timing
 from hallucination import is_hallucination
 from service_log import log
 
@@ -242,8 +244,10 @@ class SilenceMixin:
         # Transcribe in background thread; lock is held until transcription
         # completes so the next flush is blocked until this one finishes.
         def process():
+            started = time.monotonic()
             try:
                 ready = self._await_model_wake()
+                awake = time.monotonic()
                 with self._recording_lock:
                     discarded = (self._continuous_cancelled
                                  or self._recording_session is not session)
@@ -259,6 +263,7 @@ class SilenceMixin:
                     sample_rate=self.audio_capture.sample_rate,
                     language_override=language_override,
                 )
+                transcribed = time.monotonic()
                 if transcription and transcription.strip():
                     text = transcription.strip()
                     if is_hallucination(text, self.config.get_hallucination_markers()):
@@ -274,6 +279,10 @@ class SilenceMixin:
                     preview = f"{text[:80]}{'...' if len(text) > 80 else ''}"
                     if outcome == InjectionOutcome.INJECTED:
                         log(f"[CONTINUOUS] Pasted: {preview}")
+                        pasted = time.monotonic()
+                        log(format_timing(
+                            audio=duration, wake=awake - started, transcribe=transcribed - awake,
+                            paste=pasted - transcribed, total=pasted - started))
                     elif outcome == InjectionOutcome.CONSUMED:
                         log(f"[CONTINUOUS] Consumed by hook: {preview}")
                     elif outcome == InjectionOutcome.CLIPBOARD:
