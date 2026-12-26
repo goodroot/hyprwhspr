@@ -58,7 +58,7 @@ To switch models later, run setup again and choose the model. `hyprwhspr model d
 
 `clean` drops fillers and false starts. `verbatim` keeps every word.
 
-GPUs default to bfloat16; `float32` uses more memory. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPUs run bfloat16 where it is native and float32 elsewhere, on up to 8 threads; set `threads` to change that.
+GPUs default to bfloat16; `float32` uses more memory. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPUs run bfloat16 where it is native and float32 elsewhere, on one thread per real core, up to 8. `threads` changes the 8, never past the real cores.
 
 Models live in `~/.cache/huggingface/hub/`.
 

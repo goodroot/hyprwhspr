@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "lib"))
 sys.path.insert(0, str(ROOT / "lib" / "src"))
 
 from backend_utils import COHERE_MODELS, COHERE_REQUIRED_FILES, resolve_cohere_model
-from backends.cohere_backend import NEEDS_SETUP, CohereBackend, _cached_model_path
+from backends.cohere_backend import NEEDS_SETUP, CohereBackend, _cached_model_path, _cpu_threads
 from service_log import log
 
 
@@ -325,12 +325,33 @@ class CohereReinitializeTests(unittest.TestCase):
                 })))
                 torch, transformers, _, _ = self._modules(cuda, [])
                 with mock.patch.dict(sys.modules, {"torch": torch, "transformers": transformers}), \
+                        mock.patch("backends.cohere_backend._cpu_threads", side_effect=lambda wanted: wanted), \
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertTrue(backend.initialize())
                 if device == "cpu":
                     torch.set_num_threads.assert_called_once_with(6)
                 else:
                     torch.set_num_threads.assert_not_called()
+
+    def test_threads_never_pass_the_real_cores(self):
+        # Four cores, two logical CPUs each: 0 and 4 share the first core.
+        def siblings(path):
+            cpu = int(path.parts[5].removeprefix("cpu")) % 4
+            return f"{cpu},{cpu + 4}\n"
+
+        with mock.patch("os.sched_getaffinity", return_value=set(range(8))):
+            with mock.patch.object(Path, "read_text", siblings):
+                self.assertEqual([_cpu_threads(n) for n in (2, 4, 8)], [2, 4, 4])
+            with mock.patch.object(Path, "read_text", side_effect=FileNotFoundError):
+                self.assertEqual(_cpu_threads(8), 8)
+
+    def test_long_idle_reloads_unless_the_model_is_on_cpu(self):
+        backend = self._backend()
+        for kind, expected in (("cpu", False), ("cuda", True)):
+            backend._cohere_model = mock.Mock(device=mock.Mock(type=kind))
+            self.assertIs(backend.reinit_on_idle, expected)
+        backend._cohere_model = None
+        self.assertTrue(backend.reinit_on_idle)
 
     def test_failed_reload_leaves_old_model_released_and_returns_false(self):
         backend = self._backend()

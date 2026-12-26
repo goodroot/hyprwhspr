@@ -6,9 +6,11 @@ or CPU (bfloat16 where it is native, else float32).
 """
 
 import contextlib
+import os
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Optional
 
 try:
@@ -57,6 +59,18 @@ def _cpu_runs_bfloat16(torch):
         return False  # private API: gone or changed means float32
 
 
+def _cpu_threads(wanted):
+    """`wanted`, but no more than one per real core: a second slows Cohere down."""
+    try:
+        cores = {
+            Path(f'/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list').read_text()
+            for cpu in os.sched_getaffinity(0)
+        }
+    except OSError:
+        return wanted
+    return max(1, min(wanted, len(cores)))
+
+
 @contextlib.contextmanager
 def _quiet_loader_output():
     """Suppress loader noise while preserving output from service threads.
@@ -89,11 +103,10 @@ def _quiet_loader_output():
 
 
 class CohereBackend(TranscriptionBackend):
-    """Transformers backend; CUDA context needs a refresh after long idle."""
+    """Transformers backend; a CUDA context needs a refresh after long idle."""
 
     name = 'cohere-transcribe'
     loads_in_background = True
-    reinit_on_idle = True
 
     def __init__(self, manager):
         super().__init__(manager)
@@ -101,6 +114,11 @@ class CohereBackend(TranscriptionBackend):
         self._cohere_processor = None
         self._rejected_languages = set()        # unsupported codes already reported
         self.model_load_error = None            # the fix, shown in the alert and the bar
+
+    @property
+    def reinit_on_idle(self):
+        # Nothing goes stale on CPU. With no model, a reload is the way back.
+        return self._cohere_model is None or self._cohere_model.device.type != 'cpu'
 
     def _device(self, torch):
         setting = self.config.get_setting('cohere_transcribe_device', 'auto')
@@ -154,7 +172,7 @@ class CohereBackend(TranscriptionBackend):
         device, dtype = self._device(torch)
         if device == 'cpu':
             # PyTorch may otherwise use every logical CPU, which is slower.
-            torch.set_num_threads(int(self.config.get_setting('threads', 4)))
+            torch.set_num_threads(_cpu_threads(int(self.config.get_setting('threads', 4))))
         model, path = self._pick_model(torch, device)
         log(f'[BACKEND] Loading Cohere {COHERE_MODELS[model][2]} (device={device}, dtype={dtype})')
         with _quiet_loader_output():
