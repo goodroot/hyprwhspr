@@ -25,7 +25,7 @@ Cloud or your own server: [REST API](REST_API.md) and [Realtime WebSocket](REALT
 
 `hyprwhspr setup auto` installs Cohere Transcribe 2.0: Nano for CPU dictation, or the full model on NVIDIA with at least 6 GB of total VRAM. Smaller NVIDIA GPUs use Nano. Setup downloads the selected model; no Hugging Face token is needed. AMD/Intel systems use Nano on CPU; choose a Vulkan backend explicitly for GPU acceleration.
 
-Nix starts new configurations with Nano on CPU. Run `hyprwhspr config init` then `hyprwhspr model download` before first use (~0.9 GB download; ~1.8 GB CPU RAM for weights plus inference overhead). Existing configurations are preserved; switch with `hyprwhspr config set`. See [Nix models](../integrations/NIX.md#models) for migration and the full 2.0 CPU option.
+Nix starts new configurations with Nano on CPU. Run `hyprwhspr config init` then `hyprwhspr model download` before first use (~0.9 GB download; ~3.4 GB RAM in use). Existing configurations are preserved; switch with `hyprwhspr config set`. See [Nix models](../integrations/NIX.md#models) for migration, full 2.0, and NVIDIA GPU support.
 
 ## Model commands
 

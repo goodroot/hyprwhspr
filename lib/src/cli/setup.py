@@ -283,7 +283,7 @@ def _prompt_parakeet_selection(existing_cfg, current_backend):
 
 
 _COHERE_OPTIONS = (
-    ('2.0-nano', f"2.0 Nano    {COHERE_MODELS['2.0-nano'][3]} download · 1.5 GB VRAM or 3.5 GB RAM · 5.2% word errors"),
+    ('2.0-nano', f"2.0 Nano    {COHERE_MODELS['2.0-nano'][3]} download · 1.5 GB VRAM or 3.4 GB RAM · 5.2% word errors"),
     ('2.0', f"2.0         {COHERE_MODELS['2.0'][3]} download · 5 GB VRAM or 13 GB RAM · 4.4% word errors"),
 )
 

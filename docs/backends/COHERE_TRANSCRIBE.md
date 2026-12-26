@@ -38,7 +38,7 @@ For automatic selection, run `hyprwhspr setup auto`. To choose yourself, run `hy
 
 Setup downloads the model. No Hugging Face token is needed. Behind a slow or blocked link, set `HF_ENDPOINT` to a Hugging Face mirror before running setup.
 
-Auto checks total GPU memory, not currently free memory. Nano can also run on a smaller NVIDIA GPU. On CPU, allow roughly 1.8 GB for Nano's weights, plus inference overhead. See [memory requirements](MEMORY.md).
+Auto checks total GPU memory, not currently free memory. Nano can also run on a smaller NVIDIA GPU. On CPU, Nano uses about 3.4 GB of RAM. See [which to choose](#which-to-choose) and [memory requirements](MEMORY.md).
 
 To switch models later, run setup again and choose the model. `hyprwhspr model download 2.0` only downloads it; it does not change your configured model.
 
