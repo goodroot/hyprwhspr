@@ -12,6 +12,11 @@ def is_nix_install() -> bool:
     return os.environ.get('HYPRWHSPR_INSTALL_METHOD') == 'nix'
 
 
+def is_nix_cuda() -> bool:
+    """True for the Nix package built with services.hyprwhspr.cudaSupport."""
+    return os.environ.get('HYPRWHSPR_NIX_CUDA') == '1'
+
+
 def is_nixos() -> bool:
     return Path('/etc/NIXOS').exists()
 
@@ -29,13 +34,15 @@ def repair_hint(default: str) -> str:
 
 
 NIX_BACKEND_LABELS = {'pywhispercpp': 'Whisper.cpp CPU', 'cpu': 'Whisper.cpp CPU',
-                      'cohere-transcribe': 'Cohere Nano', 'qwen3-asr': 'Qwen3-ASR'}
+                      'cohere-transcribe': 'Cohere Transcribe', 'qwen3-asr': 'Qwen3-ASR'}
 
 
 def nix_summary() -> str:
-    """One status line naming the backends this Nix package ships."""
-    labels = dict.fromkeys(NIX_BACKEND_LABELS.get(name, name) for name in nix_backends())
-    return f"Nix-managed (beta, {', '.join(labels)})"
+    """One status line naming the backends this Nix package ships, and CUDA if built in."""
+    labels = list(dict.fromkeys(NIX_BACKEND_LABELS.get(name, name) for name in nix_backends()))
+    if is_nix_cuda():
+        labels.append('CUDA')
+    return f"Nix-managed ({', '.join(labels)})"
 
 
 def nix_backends() -> tuple[str, ...]:

@@ -176,9 +176,11 @@ class NixCohereTests(unittest.TestCase):
 
     def test_status_names_the_shipped_backends(self):
         from installation import nix_summary
-        self.assertEqual(nix_summary(), 'Nix-managed (beta, Whisper.cpp CPU, Cohere Nano)')
+        self.assertEqual(nix_summary(), 'Nix-managed (Whisper.cpp CPU, Cohere Transcribe)')
         with mock.patch.dict(os.environ, {'HYPRWHSPR_NIX_BACKENDS': 'cpu,pywhispercpp,cohere-transcribe,qwen3-asr'}):
-            self.assertEqual(nix_summary(), 'Nix-managed (beta, Whisper.cpp CPU, Cohere Nano, Qwen3-ASR)')
+            self.assertEqual(nix_summary(), 'Nix-managed (Whisper.cpp CPU, Cohere Transcribe, Qwen3-ASR)')
+        with mock.patch.dict(os.environ, {'HYPRWHSPR_NIX_CUDA': '1'}):
+            self.assertEqual(nix_summary(), 'Nix-managed (Whisper.cpp CPU, Cohere Transcribe, CUDA)')
 
     def test_setup_guidance_follows_configured_model(self):
         guidance = nix_command_error(argparse.Namespace(command='setup'))

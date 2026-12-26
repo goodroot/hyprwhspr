@@ -10,7 +10,7 @@ let
   nixShell = command: builtins.replaceStrings [ "/bin/bash" " -lc " ] [ "${pkgs.bash}/bin/bash" " -c " ] command;
 in {
   options.services.hyprwhspr = {
-    enable = lib.mkEnableOption "hyprwhspr dictation in graphical user sessions (beta)";
+    enable = lib.mkEnableOption "hyprwhspr dictation in graphical user sessions";
     extraBackends = lib.mkOption {
       type = lib.types.listOf (lib.types.enum extraBackendNames);
       default = [ ];

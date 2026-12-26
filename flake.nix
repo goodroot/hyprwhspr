@@ -1,5 +1,5 @@
 {
-  description = "hyprwhspr Nix support (beta, Cohere Transcribe Nano CPU by default)";
+  description = "hyprwhspr for Nix: Cohere Transcribe and Whisper.cpp, optional NVIDIA GPU";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
   inputs.nixpkgs-llama.url = "github:NixOS/nixpkgs/nixos-unstable";
