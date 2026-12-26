@@ -1,0 +1,40 @@
+name: Speech smoke
+
+# Real speech through Cohere Nano. A 0.9 GB model, so not on every pull request.
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/speech-smoke.yml
+      - .github/scripts/speech_smoke.py
+      - lib/src/backends/cohere_backend.py
+      - requirements-cohere-transcribe.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speech-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nano-cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install native prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libevdev-dev libportaudio2 libsndfile1 libpulse0
+      - name: Install Cohere on CPU-only PyTorch
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements-cohere-transcribe.txt pyarrow
+      - name: Transcribe
+        run: python .github/scripts/speech_smoke.py
