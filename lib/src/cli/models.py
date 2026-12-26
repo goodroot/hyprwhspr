@@ -378,6 +378,12 @@ def list_onnx_asr_models():
     print("The model downloads automatically when the onnx-asr backend starts.")
 
 
+def _cache_bytes(folder):
+    """Size of a Hugging Face cache, following its links but counting each file once."""
+    files = (f.stat() for f in folder.rglob('*') if f.is_file())
+    return sum({(s.st_dev, s.st_ino): s.st_size for s in files}.values())
+
+
 # ==================== Cohere Transcribe Model Commands ====================
 
 def cohere_transcribe_model_status(config=None):
@@ -389,7 +395,7 @@ def cohere_transcribe_model_status(config=None):
         cache = cohere_cache_dir(model)
         if cohere_model_cached(model):
             found = True
-            total = sum(f.stat().st_size for f in cache.rglob('*') if f.is_file())
+            total = _cache_bytes(cache)
             log_success(f"  {label} ({total / 1024 ** 3:.1f} GB)")
         elif cache.exists():
             log_warning(f"  {label} is incomplete. Run: hyprwhspr model download {model}")
@@ -539,7 +545,7 @@ def faster_whisper_model_status():
         model_name = model_dir.name.split('--', 2)[-1]
         model_name = model_name.replace('faster-whisper-', '', 1)
         # Calculate total size
-        total_bytes = sum(f.stat().st_size for f in model_dir.rglob('*') if f.is_file())
+        total_bytes = _cache_bytes(model_dir)
         size_mb = total_bytes / (1024 * 1024)
         if size_mb >= 1024:
             size_str = f"{size_mb / 1024:.1f} GB"
