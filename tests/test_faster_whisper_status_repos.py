@@ -57,14 +57,20 @@ class FasterWhisperModelStatusTests(unittest.TestCase):
         self.assertIn('- large-v3-turbo', rendered)
 
     def test_a_linked_blob_counts_once(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            blob = Path(tmp) / 'blobs' / 'abc'
-            link = Path(tmp) / 'snapshots' / 'rev' / 'model.bin'
-            for path in (blob, link):
-                path.parent.mkdir(parents=True)
-            blob.write_bytes(b'x' * 1024)
-            link.symlink_to(blob)
-            self.assertEqual(models._cache_bytes(Path(tmp)), 1024)
+        # The blob may itself be a link into a store outside the model's folder.
+        for shared in (False, True):
+            with self.subTest(shared=shared), tempfile.TemporaryDirectory() as tmp:
+                model = Path(tmp) / 'model'
+                blob = model / 'blobs' / 'abc'
+                link = model / 'snapshots' / 'rev' / 'model.bin'
+                for path in (blob, link):
+                    path.parent.mkdir(parents=True)
+                stored = Path(tmp) / 'stored' if shared else blob
+                stored.write_bytes(b'x' * 1024)
+                if shared:
+                    blob.symlink_to(stored)
+                link.symlink_to(blob)
+                self.assertEqual(models._cache_bytes(model), 1024)
 
     def test_empty_cache_warns(self):
         rendered = self._cache_dir()

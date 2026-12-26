@@ -379,8 +379,9 @@ def list_onnx_asr_models():
 
 
 def _cache_bytes(folder):
-    """Size on disk. Hugging Face snapshots link to their blobs; count those once."""
-    return sum(f.stat().st_size for f in folder.rglob('*') if f.is_file() and not f.is_symlink())
+    """Size of a Hugging Face cache, following its links but counting each file once."""
+    files = (f.stat() for f in folder.rglob('*') if f.is_file())
+    return sum({(s.st_dev, s.st_ino): s.st_size for s in files}.values())
 
 
 # ==================== Cohere Transcribe Model Commands ====================
