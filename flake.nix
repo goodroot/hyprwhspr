@@ -10,20 +10,26 @@
       pkgs = import nixpkgs { inherit system; };
       llamaPkgs = import nixpkgs-llama { inherit system; };
       backends = import ./nix/backends.nix { inherit pkgs llamaPkgs; };
-      mkPackage = extraBackends: pkgs.callPackage ./nix/package.nix {
-        inherit backends extraBackends;
-        version = "0-unstable-${self.shortRev or self.dirtyShortRev or "local"}";
-      };
+      # CUDA is unfree, so only this instance allows it.
+      cudaPkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
+      mkPackageWith = { extraBackends ? [ ], cudaSupport ? false }:
+        (if cudaSupport then cudaPkgs else pkgs).callPackage ./nix/package.nix {
+          inherit backends extraBackends cudaSupport;
+          version = "0-unstable-${self.shortRev or self.dirtyShortRev or "local"}";
+        };
+      mkPackage = extraBackends: mkPackageWith { inherit extraBackends; };
       package = mkPackage [ ];
+      cudaPackage = mkPackageWith { cudaSupport = true; };
       qwenPackage = mkPackage [ "qwen3-asr" ];
       nixosModule = import ./nix/module.nix {
-        inherit mkPackage;
+        inherit mkPackageWith;
         extraBackendNames = builtins.attrNames backends;
       };
     in {
       packages.${system} = {
         hyprwhspr = package;
         hyprwhspr-qwen = qwenPackage;
+        hyprwhspr-cuda = cudaPackage;
         default = package;
       };
       apps.${system} = rec {
@@ -31,9 +37,9 @@
         default = hyprwhspr;
       };
       nixosModules.default = nixosModule;
-      lib.mkPackage = mkPackage;
+      lib = { inherit mkPackage mkPackageWith; };
       checks.${system} = import ./nix/checks.nix {
-        inherit pkgs package nixpkgs nixosModule system;
+        inherit pkgs package cudaPackage nixpkgs nixosModule system;
       };
     };
 }

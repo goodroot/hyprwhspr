@@ -121,7 +121,7 @@ hyprwhspr setup auto
 
 > See [Cohere Transcribe](docs/backends/COHERE_TRANSCRIBE.md) for model and memory details.
 
-Nix starts new configurations with Nano on CPU.  
+Nix starts new configurations with Nano on CPU; NVIDIA GPU support is optional.  
 
 > See [Nix models](docs/integrations/NIX.md#models) for migration and the full 2.0 CPU option.
 

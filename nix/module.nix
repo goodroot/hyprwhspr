@@ -1,7 +1,8 @@
-{ mkPackage, extraBackendNames }:
+{ mkPackageWith, extraBackendNames }:
 { config, lib, pkgs, ... }:
 let
   cfg = config.services.hyprwhspr;
+  defaultPackage = mkPackageWith { inherit (cfg) extraBackends cudaSupport; };
   # Reuse the canonical readiness and cleanup commands; resolve their shell
   # and PATH through Nix rather than copying another service implementation.
   template = lib.splitString "\n" (builtins.readFile ../config/systemd/hyprwhspr.service);
@@ -9,7 +10,7 @@ let
   nixShell = command: builtins.replaceStrings [ "/bin/bash" " -lc " ] [ "${pkgs.bash}/bin/bash" " -c " ] command;
 in {
   options.services.hyprwhspr = {
-    enable = lib.mkEnableOption "hyprwhspr CPU dictation in graphical user sessions (beta)";
+    enable = lib.mkEnableOption "hyprwhspr dictation in graphical user sessions (beta)";
     extraBackends = lib.mkOption {
       type = lib.types.listOf (lib.types.enum extraBackendNames);
       default = [ ];
@@ -19,9 +20,18 @@ in {
         Cohere Transcribe and Whisper.cpp CPU are always included. Your config.json is not changed.
       '';
     };
+    cudaSupport = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Run Cohere Transcribe on an NVIDIA GPU. Adds unfree NVIDIA libraries, roughly
+        9 GB on disk, and needs the NVIDIA driver. Your config.json is not changed.
+      '';
+    };
     package = lib.mkOption {
       type = lib.types.package;
-      default = mkPackage cfg.extraBackends;
+      default = defaultPackage;
+      defaultText = lib.literalMD "the flake package with the options above";
       description = "The hyprwhspr Nix package to run.";
     };
     users = lib.mkOption {
@@ -40,11 +50,11 @@ in {
       { assertion = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
         message = "The hyprwhspr Nix package currently supports x86_64-linux only."; }
       {
-        assertion = cfg.extraBackends == [ ] || cfg.package == mkPackage cfg.extraBackends;
+        assertion = (cfg.extraBackends == [ ] && !cfg.cudaSupport) || cfg.package == defaultPackage;
         message = ''
-          services.hyprwhspr.extraBackends only applies to the default package.
-          Either leave services.hyprwhspr.package unset, or build your own package
-          with hyprwhspr.lib.mkPackage and set extraBackends back to [].
+          services.hyprwhspr.extraBackends and cudaSupport only apply to the default
+          package. Either leave services.hyprwhspr.package unset, or build your own
+          package with hyprwhspr.lib.mkPackageWith and unset both options.
         '';
       }
     ];

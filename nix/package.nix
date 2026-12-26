@@ -2,7 +2,8 @@
   gobject-introspection, gtk4, gtk4-layer-shell, glib, wl-clipboard, wtype,
   ydotool, xclip, xdotool, xprop, libnotify, systemd, coreutils, procps,
   bash, gawk, gnugrep, gnused, pulseaudio, alsa-utils,
-  version ? "0-unstable-local", backends ? { }, extraBackends ? [ ] }:
+  version ? "0-unstable-local", backends ? { }, extraBackends ? [ ],
+  cudaSupport ? false }:
 let
   # Optional backends come from nix/backends.nix; nothing here names one.
   unknown = builtins.filter (name: !builtins.hasAttr name backends) extraBackends;
@@ -14,11 +15,12 @@ let
   backendNames = [ "cpu" "pywhispercpp" "cohere-transcribe" ] ++ extraBackends;
   wrapperBackendArgs =
     [ "--set" "HYPRWHSPR_NIX_BACKENDS" (lib.concatStringsSep "," backendNames) ]
+    ++ lib.optionals cudaSupport [ "--set" "HYPRWHSPR_NIX_CUDA" "1" ]
     ++ lib.concatMap (spec: spec.wrapperArgs) specs;
   manifests = map (name: ../. + "/${name}") (builtins.filter
     (name: lib.hasPrefix "requirements" name && lib.hasSuffix ".txt" name)
     (builtins.attrNames (builtins.readDir ../.)));
-  coherePython = callPackage ./cohere-python.nix { inherit python313; };
+  coherePython = callPackage ./cohere-python.nix { inherit python313 cudaSupport; };
   pywhispercpp = callPackage ./pywhispercpp.nix { python3Packages = coherePython.pkgs; };
   python = coherePython.withPackages (ps: (with ps; [
     sounddevice numpy soxr soundfile evdev pyperclip pyudev pulsectl rich
@@ -74,7 +76,7 @@ in stdenvNoCC.mkDerivation {
       ${lib.escapeShellArgs wrapperBackendArgs}
   '';
   passthru = {
-    inherit python pywhispercpp;
+    inherit python pywhispercpp cudaSupport;
     nixBackends = backendNames;
     backendRuntimes = lib.mapAttrs (_: spec: spec.runtime) selected;
   };
