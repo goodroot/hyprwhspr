@@ -11,6 +11,7 @@ from processing_trace import build_processing_trace
 from text_processing import resolve_processing_context
 from hallucination import is_hallucination
 from live_typing import LiveTypingSession
+from dictation_timing import format_timing
 from service_log import log
 from backend_utils import normalize_backend
 
@@ -730,6 +731,7 @@ class RecordingMixin:
             self._ptt_reset()
 
         try:
+            stopped_at = time.monotonic()
             log("Recording stopped")
 
             # Tear down the auto-stop silence monitor if it was running (toggle/auto modes)
@@ -789,7 +791,7 @@ class RecordingMixin:
             else:
                 # Valid audio data - process it
                 self.audio_manager.play_stop_sound()
-                self._process_audio(audio_data, silent_tail=silent_tail)
+                self._process_audio(audio_data, silent_tail=silent_tail, stopped_at=stopped_at)
                 
             # Clear language override after transcription completes
             self._current_language_override = None
@@ -820,12 +822,14 @@ class RecordingMixin:
                 or resolve_processing_context(
                     self.config, getattr(self, '_current_language_override', None)))
 
-    def _process_audio(self, audio_data, silent_tail=False):
+    def _process_audio(self, audio_data, silent_tail=False, stopped_at=None):
         """Process captured audio through Whisper.
 
         silent_tail: the words were already pasted and only silence followed,
         so an empty result is the expected outcome, not an error.
+        stopped_at: time.monotonic() when the recording stopped.
         """
+        started = time.monotonic()
         with self._recording_lock:
             dropped = self.is_processing
             self.is_processing = True
@@ -846,6 +850,7 @@ class RecordingMixin:
                 self._keep_unsent_audio(audio_data)
                 self.audio_manager.play_error_sound()
                 return
+            awake = time.monotonic()
             # Transcribe audio with language override if set
             transcription = self.whisper_manager.transcribe_audio(
                 audio_data,
@@ -853,9 +858,13 @@ class RecordingMixin:
                 language_override=language_override,
             )
 
+            transcribed = time.monotonic()
+            outcome = None
+
             # Words already typed live: type the rest, no hallucination re-check
             live_outcome = self._finish_live_typing(transcription)
             if live_outcome is not None:
+                outcome = live_outcome
                 success = live_outcome != InjectionOutcome.FAILED
                 detail = OUTCOME_DETAIL.get(live_outcome)
             elif transcription and transcription.strip():
@@ -885,6 +894,13 @@ class RecordingMixin:
                 else:
                     log("[WARN] No transcription generated")
                     self.audio_manager.play_error_sound()
+
+            if outcome == InjectionOutcome.INJECTED:
+                pasted = time.monotonic()
+                log(format_timing(
+                    audio=len(audio_data) / self.audio_capture.sample_rate,
+                    wake=awake - started, transcribe=transcribed - awake, paste=pasted - transcribed,
+                    total=pasted - (started if stopped_at is None else stopped_at)))
 
         except Exception as e:
             log(f"[ERROR] Error processing audio: {e}")

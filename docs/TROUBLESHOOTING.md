@@ -50,6 +50,24 @@ An update brought a dependency your environment lacks. The service runs; dictati
 hyprwhspr setup   # keep the backend, reinstall: yes
 ```
 
+### Dictation feels slow
+
+Each paste logs where the wait went:
+
+```bash
+journalctl --user -u hyprwhspr.service | grep TIMING
+```
+
+```
+[TIMING] 46.2s audio · transcribe 0.41s · paste 0.31s · total 0.98s
+```
+
+- **`transcribe` is high:** pick a smaller model, or a GPU. See [memory management](backends/MEMORY.md).
+- **`paste` is high:** a [post-transcription hook](usage/TEXT_PROCESSING.md) runs in this step, as does [`clipboard_settle_delay`](usage/PASTE.md).
+- **`model load` appears:** the model had been unloaded after sitting idle.
+
+`total` runs from the end of the recording to the paste. The line never contains your words.
+
 ### Hotkey not working
 
 ```bash

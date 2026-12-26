@@ -191,7 +191,7 @@ class ContinuousAutostopTests(unittest.TestCase):
                 app.audio_capture.stop_recording.return_value = audio = [0.1]
                 with patch_app_global(self.main.hyprwhsprApp, 'log', mock.Mock()):
                     app._stop_recording()
-                app._process_audio.assert_called_once_with(audio, silent_tail=marked)
+                app._process_audio.assert_called_once_with(audio, silent_tail=marked, stopped_at=mock.ANY)
                 self.assertFalse(app._recording_finalizing.is_set())
 
     def test_batch_and_continuous_keep_request_language_until_delivery(self):
@@ -295,7 +295,7 @@ class ContinuousAutostopTests(unittest.TestCase):
         wait.assert_called_once_with(timeout=app._MODEL_WAKE_TIMEOUT)
         self.assertEqual(order, ['mic off', 'chunk', 'tail'])
         # ...and the tail is judged with the chunk's delivery known
-        app._process_audio.assert_called_once_with([0.1], silent_tail=True)
+        app._process_audio.assert_called_once_with([0.1], silent_tail=True, stopped_at=mock.ANY)
 
     def test_stop_does_not_wait_on_a_model_load(self):
         app = self._flush_app(np.ones(10, dtype=np.float32))
