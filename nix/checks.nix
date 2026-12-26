@@ -1,4 +1,4 @@
-{ pkgs, package, nixpkgs, nixosModule, system }:
+{ pkgs, package, cudaPackage, nixpkgs, nixosModule, system }:
 let
   evaluate = settings: nixpkgs.lib.nixosSystem {
     inherit system;
@@ -9,6 +9,10 @@ let
     }) settings ];
   };
   enabled = (evaluate { services.hyprwhspr = { enable = true; users = [ "alice" ]; }; }).config;
+  # Evaluated only: building it downloads several GB of NVIDIA libraries.
+  cuda = (evaluate { services.hyprwhspr = { enable = true; users = [ "alice" ]; cudaSupport = true; }; }).config;
+  cudaOverridden = (evaluate { services.hyprwhspr = { enable = true; users = [ "alice" ]; cudaSupport = true; inherit package; }; }).config;
+  packageFailures = config: builtins.filter (a: !a.assertion && pkgs.lib.hasPrefix "services.hyprwhspr.extraBackends" a.message) config.assertions;
   disabled = (evaluate {}).config;
   empty = (evaluate { services.hyprwhspr.enable = true; }).config;
   unknown = (evaluate { services.hyprwhspr = { enable = true; users = [ "missing" ]; }; }).config;
@@ -124,6 +128,12 @@ in {
     assert pkgs.lib.hasInfix ''KERNEL=="uinput", GROUP="input", MODE="0660"'' enabled.services.udev.extraRules;
     assert !(disabled.systemd.user.services ? hyprwhspr);
     assert !(builtins.elem package disabled.environment.systemPackages);
+    assert !package.cudaSupport;
+    assert cudaPackage.cudaSupport;
+    assert cudaPackage.nixBackends == package.nixBackends;
+    assert cuda.systemd.user.services.hyprwhspr.serviceConfig.ExecStart == "${cudaPackage}/bin/hyprwhspr";
+    assert packageFailures cuda == [];
+    assert packageFailures cudaOverridden != [];
     assert ownFailures enabled == [];
     assert ownFailures empty != [];
     assert ownFailures unknown != [];

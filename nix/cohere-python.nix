@@ -1,6 +1,6 @@
 # Keep this source revision aligned with requirements-cohere-transcribe.txt.
 # The wheel pins bridge dependencies newer than the locked nixpkgs, on x86_64 only.
-{ lib, python313, fetchurl, autoPatchelfHook, stdenv, unzip }:
+{ lib, python313, fetchurl, autoPatchelfHook, stdenv, unzip, cudaSupport ? false }:
 let
   pins = builtins.fromJSON (builtins.readFile ./cohere-python-pins.json);
   revision = "4d3c8dcf9064055d92f5ff36b6b5e25706cb79c0";
@@ -25,7 +25,10 @@ python313.override {
       # Hub's Click 8.4 stays out of the set: overriding click rehashes torch via fsspec's tests.
       click84 = wheel "click" [ ];
     in {
-      torch = prev.torch.override { cudaSupport = false; rocmSupport = false; };
+      # torch-bin is the upstream CUDA wheel at the same version. Building torch
+      # with cudaSupport takes hours and is not in cache.nixos.org.
+      torch = if cudaSupport then prev.torch-bin
+        else prev.torch.override { cudaSupport = false; rocmSupport = false; };
       # Hub requires Click 8.4, which breaks nixpkgs' Typer 0.24. Typer 0.29
       # bundles its CLI implementation. Retain the upstream source test checks.
       typer = prev.typer.overridePythonAttrs (old: {

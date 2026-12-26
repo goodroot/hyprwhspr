@@ -2,8 +2,9 @@
 
 The flake provides an `x86_64-linux` package and a NixOS module. New
 configurations start with **Cohere Transcribe 2.0 Nano on CPU**; Whisper.cpp CPU,
-desktop integration tools, and the GTK4 mic OSD are included, and Qwen3-ASR is
-[optional](#optional-qwen3-asr). Other backends, ARM packages, and a Home Manager
+desktop integration tools, and the GTK4 mic OSD are included.
+[NVIDIA GPU support](#optional-nvidia-gpu) and [Qwen3-ASR](#optional-qwen3-asr)
+are optional. Other backends, ARM packages, and a Home Manager
 module are not included yet. The OSD keeps its usual compositor requirements; see
 [desktop integration](DESKTOPS.md).
 
@@ -108,8 +109,8 @@ to Whisper.cpp, and package updates never change your selection. No weights are
 downloaded during builds, host setup, or service activation; interrupted
 downloads resume from the Hugging Face cache.
 
-Nano downloads about 0.9 GB; allow roughly **1.8 GB of RAM** for weights plus
-inference overhead. To move an existing configuration to Nano:
+Nano downloads about 0.9 GB; allow roughly **3.4 GB of RAM** in use.
+To move an existing configuration to Nano:
 
 ```bash
 hyprwhspr config set transcription_backend cohere-transcribe
@@ -120,8 +121,7 @@ hyprwhspr systemd restart
 ```
 
 Full Cohere 2.0 is an explicit CPU choice: about 4.3 GB to download and roughly
-**8.6 GB of RAM** for weights plus inference overhead. The packaged PyTorch has
-no CUDA support.
+**13 GB of RAM** in use. For GPU use, see [NVIDIA GPU](#optional-nvidia-gpu).
 
 ```bash
 hyprwhspr config set cohere_transcribe_model 2.0
@@ -159,6 +159,29 @@ Whisper models: `$XDG_DATA_HOME/pywhispercpp/models` (normally
 Models, credentials, and settings never go in the Nix store. Downloads use the
 packaged Python; there is no separate venv. Missing weights call for
 `hyprwhspr model download`; missing or outdated dependencies call for a rebuild.
+
+## Optional NVIDIA GPU
+
+Run Cohere on an NVIDIA GPU with the module:
+
+```nix
+services.hyprwhspr.cudaSupport = true;
+```
+
+Without the module, build `packages.x86_64-linux.hyprwhspr-cuda`. This adds about
+9 GB of unfree NVIDIA libraries and needs a working driver. If the first build
+runs short of memory, add `--max-jobs 2`.
+
+Rebuild, then let an existing configuration use the GPU:
+
+```bash
+hyprwhspr config set cohere_transcribe_device auto
+hyprwhspr config set cohere_transcribe_model auto
+hyprwhspr model download
+hyprwhspr systemd restart
+```
+
+To weigh Nano against 2.0, see [which to choose](../backends/COHERE_TRANSCRIBE.md#which-to-choose).
 
 ## Optional Qwen3-ASR
 
@@ -210,10 +233,11 @@ automatically remove your previous installation or rewrite backend settings.
 nix flake check --no-update-lock-file
 nix build --no-update-lock-file --no-link
 nix build .#hyprwhspr-qwen --no-update-lock-file --no-link
+nix build .#hyprwhspr-cuda --no-update-lock-file --no-link   # large; not in CI
 ```
 
 These checks build the native CPU extension, import the Cohere V2 model and
-processor, verify CPU-only PyTorch and new configuration values, exercise model
+processor, verify CPU-only PyTorch by default and new configuration values, exercise model
 listing/status without weights, verify packaged dependencies and OSD
 library discovery, exercise configuration commands without a user venv, and
 validate the NixOS service and permissions. They do not download models, capture

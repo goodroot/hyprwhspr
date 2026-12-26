@@ -11,6 +11,19 @@ Two sizes:
 
 Error rates are Cohere's own figures. See the [release notes](https://cohere.com/blog/transcribe-2).
 
+### Which to choose
+
+| Runs on | English WER | Storage | Memory in use | Wait after 11 s of speech |
+|---------|------------:|--------:|--------------:|--------------------------:|
+| Nano, CPU | 5.22% | ~3.5 GB | ~3.4 GB RAM | ~0.5 s |
+| 2.0, CPU | 4.39% | ~7 GB | ~13 GB RAM | ~1.4 s |
+| Nano, NVIDIA | 5.22% | ~12 GB | ~1.5 GB VRAM | <0.1 s |
+| 2.0, NVIDIA | 4.39% | ~16 GB | ~5 GB VRAM | ~0.1 s |
+
+Start with Nano. 2.0 makes about one fewer mistake every 120 words.
+
+Measured with the [Nix package](../integrations/NIX.md) on a Ryzen 9 9950X and RTX 4070 Ti SUPER; other hardware and installs differ. Storage includes the Python environment.
+
 **Supported languages:** English, German, French, Italian, Spanish, Portuguese, Greek, Dutch, Polish, Arabic, Vietnamese, Chinese, Japanese, Korean
 
 Leave `language` unset and the model detects it. Detection is weaker on clips under four seconds. For short dictation, set `language`.

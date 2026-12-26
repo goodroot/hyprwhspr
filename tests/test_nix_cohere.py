@@ -50,6 +50,13 @@ class NixCohereTests(unittest.TestCase):
                            ('cohere_transcribe_device', 'cpu')]:
             self.assertEqual(saved[key], value)
 
+    def test_new_config_on_the_cuda_package_leaves_model_and_device_auto(self):
+        with mock.patch.dict(os.environ, {'HYPRWHSPR_NIX_CUDA': '1'}):
+            config = self.config()
+        self.assertEqual(config.get_setting('transcription_backend'), 'cohere-transcribe')
+        self.assertEqual(config.get_setting('cohere_transcribe_model'), 'auto')
+        self.assertEqual(config.get_setting('cohere_transcribe_device'), 'auto')
+
     def test_existing_sparse_and_explicit_configs_are_unchanged(self):
         for settings in ({}, {'language': 'fr'},
                          {'transcription_backend': 'cpu', 'model': 'small'},
