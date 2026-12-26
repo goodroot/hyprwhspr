@@ -2,7 +2,7 @@
 Cohere Transcribe 2.0 transcription backend (transformers).
 
 Runs CohereLabs/cohere-transcribe-2.0 or its Nano sibling on CUDA (bfloat16)
-or CPU (float32).
+or CPU (bfloat16 where it is native, else float32).
 """
 
 import contextlib
@@ -47,6 +47,14 @@ def _cached_model_path(model):
     if not cohere_model_cached(model):
         raise FileNotFoundError(f'Cohere {COHERE_MODELS[model][2]} is not downloaded')
     return str(cohere_cache_dir(model) / 'snapshots' / COHERE_MODELS[model][1])
+
+
+def _cpu_runs_bfloat16(torch):
+    """Whether this CPU has native bfloat16. Emulated, it is several times slower than float32."""
+    try:
+        return torch.cpu._is_avx512_bf16_supported() is True
+    except Exception:
+        return False  # private API: gone or changed means float32
 
 
 @contextlib.contextmanager
@@ -105,7 +113,7 @@ class CohereBackend(TranscriptionBackend):
             raise RuntimeError(self.model_load_error)
         # float16 overflows at the -1e9 attention mask fill; bfloat16 shares float32's range.
         dtype_setting = self.config.get_setting('cohere_transcribe_dtype', 'bfloat16')
-        if device == 'cuda' and dtype_setting in ('float16', 'bfloat16'):
+        if dtype_setting in ('float16', 'bfloat16') and (device == 'cuda' or _cpu_runs_bfloat16(torch)):
             return device, torch.bfloat16
         return device, torch.float32
 

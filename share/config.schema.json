@@ -626,7 +626,7 @@
       "type": "string",
       "enum": ["float16", "bfloat16", "float32"],
       "default": "bfloat16",
-      "description": "Compute dtype for Cohere Transcribe. GPU runs bfloat16 (the model's native precision); true float16 is not usable as it overflows the attention mask, so a 'float16' setting is treated as bfloat16. 'float32' forces full precision and is used on CPU."
+      "description": "Compute dtype for Cohere Transcribe. GPUs, and CPUs with native support, run bfloat16 (the model's native precision); other CPUs run float32. True float16 is not usable as it overflows the attention mask, so a 'float16' setting is treated as bfloat16. 'float32' forces full precision."
     },
     "audio_feedback": {
       "type": "boolean",
