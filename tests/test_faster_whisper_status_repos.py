@@ -56,6 +56,16 @@ class FasterWhisperModelStatusTests(unittest.TestCase):
         self.assertIn('- large-v3', rendered)
         self.assertIn('- large-v3-turbo', rendered)
 
+    def test_a_linked_blob_counts_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            blob = Path(tmp) / 'blobs' / 'abc'
+            link = Path(tmp) / 'snapshots' / 'rev' / 'model.bin'
+            for path in (blob, link):
+                path.parent.mkdir(parents=True)
+            blob.write_bytes(b'x' * 1024)
+            link.symlink_to(blob)
+            self.assertEqual(models._cache_bytes(Path(tmp)), 1024)
+
     def test_empty_cache_warns(self):
         rendered = self._cache_dir()
         self.assertIn('No faster-whisper models found', rendered)

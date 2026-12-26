@@ -1,4 +1,7 @@
+import contextlib
+import errno
 import importlib
+import io
 import sys
 import threading
 import types
@@ -37,6 +40,34 @@ import global_shortcuts  # noqa: E402
 
 def _dev(path):
     return types.SimpleNamespace(path=path)
+
+
+class DetachedDeviceTests(unittest.TestCase):
+    def _log_after(self, error):
+        gs = global_shortcuts.GlobalShortcuts.__new__(global_shortcuts.GlobalShortcuts)
+        gs.stop_event = threading.Event()
+        gs._device_lock = threading.Lock()
+        device = mock.Mock(fd=7)
+        device.name = "Key"
+        device.read.side_effect = error
+        gs.devices, gs.device_fds = [device], {7: device}
+        gs._remove_device = mock.Mock(side_effect=lambda _: gs.stop_event.set())
+        gs._cleanup_key_grabbing = mock.Mock()
+        gs.stop = mock.Mock()  # __del__ calls it
+        output = io.StringIO()
+        with mock.patch.object(global_shortcuts.select, "select", return_value=([7], [], [])), \
+                contextlib.redirect_stdout(output):
+            gs._event_loop()
+        gs._remove_device.assert_called_once_with(device)
+        return output.getvalue()
+
+    def test_unplugging_is_not_an_error(self):
+        text = self._log_after(OSError(errno.ENODEV, "No such device"))
+        self.assertIn("[HOTPLUG] Keyboard detached: Key", text)
+        self.assertNotIn("[ERROR]", text)
+
+    def test_other_read_failures_still_are(self):
+        self.assertIn("[ERROR] Lost connection", self._log_after(OSError(errno.EIO, "I/O error")))
 
 
 class ResyncDevicesTests(unittest.TestCase):

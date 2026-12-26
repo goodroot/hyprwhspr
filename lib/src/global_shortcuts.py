@@ -3,6 +3,7 @@ Global shortcuts handler for hyprwhspr
 Manages system-wide keyboard shortcuts for dictation control
 """
 
+import errno
 import sys
 import threading
 import select
@@ -622,8 +623,10 @@ class GlobalShortcuts:
                             for event in events:
                                 self._process_event(event)
                         except (OSError, IOError) as e:
-                            # Device disconnected or error
-                            log(f"[ERROR] Lost connection to device: {device.name}: {e}")
+                            if e.errno == errno.ENODEV:
+                                log(f"[HOTPLUG] Keyboard detached: {device.name}")
+                            else:
+                                log(f"[ERROR] Lost connection to device: {device.name}: {e}")
                             self._remove_device(device)
                             
         except Exception as e:
