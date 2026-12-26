@@ -286,6 +286,21 @@ class CohereReinitializeTests(unittest.TestCase):
         self.assertEqual(events, ["collect", "load_processor", "load_model", "move_model"])
         torch.cuda.empty_cache.assert_not_called()
 
+    def test_threads_setting_applies_on_cpu_only(self):
+        for device, cuda in (("cpu", False), ("cuda", True)):
+            with self.subTest(device=device):
+                backend = CohereBackend(FakeManager(FakeConfig({
+                    "cohere_transcribe_device": device, "threads": 6,
+                })))
+                torch, transformers, _, _ = self._modules(cuda, [])
+                with mock.patch.dict(sys.modules, {"torch": torch, "transformers": transformers}), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertTrue(backend.initialize())
+                if device == "cpu":
+                    torch.set_num_threads.assert_called_once_with(6)
+                else:
+                    torch.set_num_threads.assert_not_called()
+
     def test_failed_reload_leaves_old_model_released_and_returns_false(self):
         backend = self._backend()
         events = []

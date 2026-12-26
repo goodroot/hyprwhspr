@@ -144,6 +144,9 @@ class CohereBackend(TranscriptionBackend):
             raise RuntimeError(f'transformers {transformers.__version__} predates Transcribe 2. {self.model_load_error}')
 
         device, dtype = self._device(torch)
+        if device == 'cpu':
+            # PyTorch may otherwise use every logical CPU, which is slower.
+            torch.set_num_threads(int(self.config.get_setting('threads', 4)))
         model, path = self._pick_model(torch, device)
         log(f'[BACKEND] Loading Cohere {COHERE_MODELS[model][2]} (device={device}, dtype={dtype})')
         with _quiet_loader_output():

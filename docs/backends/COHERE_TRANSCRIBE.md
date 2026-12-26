@@ -15,8 +15,8 @@ Error rates are Cohere's own figures. See the [release notes](https://cohere.com
 
 | Runs on | English WER | Storage | Memory in use | Wait after 11 s of speech |
 |---------|------------:|--------:|--------------:|--------------------------:|
-| Nano, CPU | 5.22% | ~3.5 GB | ~3.4 GB RAM | ~0.5 s |
-| 2.0, CPU | 4.39% | ~7 GB | ~13 GB RAM | ~1.4 s |
+| Nano, CPU | 5.22% | ~3.5 GB | ~3.4 GB RAM | ~0.4 s |
+| 2.0, CPU | 4.39% | ~7 GB | ~13 GB RAM | ~1.2 s |
 | Nano, NVIDIA | 5.22% | ~12 GB | ~1.5 GB VRAM | <0.1 s |
 | 2.0, NVIDIA | 4.39% | ~16 GB | ~5 GB VRAM | ~0.1 s |
 
@@ -56,7 +56,7 @@ To switch models later, run setup again and choose the model. `hyprwhspr model d
 
 `clean` drops fillers and false starts. `verbatim` keeps every word.
 
-GPUs default to bfloat16; `float32` uses more memory. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPU runs float32.
+GPUs default to bfloat16; `float32` uses more memory. A `float16` setting becomes bfloat16, because true float16 overflows the model's attention mask. CPU runs float32, on up to 8 threads; set `threads` to change that.
 
 Models live in `~/.cache/huggingface/hub/`.
 

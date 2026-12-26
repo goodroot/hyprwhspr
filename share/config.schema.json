@@ -139,7 +139,7 @@
     "threads": {
       "type": "integer",
       "minimum": 1,
-      "description": "Thread count for whisper processing; omit for auto = min(8, CPU count)"
+      "description": "CPU thread count for Whisper and Cohere; omit for auto = min(8, CPU count)"
     },
     "language": {
       "type": ["string", "null"],
