@@ -81,9 +81,9 @@ in stdenvNoCC.mkDerivation {
     backendRuntimes = lib.mapAttrs (_: spec: spec.runtime) selected;
   };
   meta = {
-    description = "Linux desktop speech-to-text with Cohere Transcribe Nano and Whisper.cpp CPU transcription"
+    description = "Linux desktop speech-to-text with Cohere Transcribe and Whisper.cpp CPU transcription"
       + lib.concatMapStrings (spec: " and ${spec.description}") specs
-      + " (Nix beta)";
+      + lib.optionalString cudaSupport ", Cohere on NVIDIA CUDA";
     homepage = "https://github.com/goodroot/hyprwhspr";
     license = lib.licenses.mit;
     mainProgram = "hyprwhspr";

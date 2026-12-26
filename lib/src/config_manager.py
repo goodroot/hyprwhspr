@@ -390,13 +390,13 @@ class ConfigManager:
                 # Nix's starting selection applies only to a missing file. Sparse
                 # existing configs must continue to resolve through shared defaults.
                 try:
-                    from .installation import is_nix_install, nix_backends
+                    from .installation import is_nix_cuda, is_nix_install, nix_backends
                 except ImportError:
-                    from installation import is_nix_install, nix_backends
+                    from installation import is_nix_cuda, is_nix_install, nix_backends
                 if is_nix_install() and 'cohere-transcribe' in nix_backends():
                     self.config.update(transcription_backend='cohere-transcribe')
                     # The CUDA package keeps auto: 2.0 on a GPU with room, else Nano.
-                    if os.environ.get('HYPRWHSPR_NIX_CUDA') != '1':
+                    if not is_nix_cuda():
                         self.config.update(cohere_transcribe_model='2.0-nano',
                                            cohere_transcribe_device='cpu')
                 # Save default configuration

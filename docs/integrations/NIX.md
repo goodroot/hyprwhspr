@@ -169,8 +169,9 @@ services.hyprwhspr.cudaSupport = true;
 ```
 
 Without the module, build `packages.x86_64-linux.hyprwhspr-cuda`. This adds about
-9 GB of unfree NVIDIA libraries and needs a working driver. If the first build
-runs short of memory, add `--max-jobs 2`.
+9 GB of unfree NVIDIA libraries and needs a working driver. With the module, the
+rebuild warns if `services.xserver.videoDrivers` lacks `"nvidia"`. If the first
+build runs short of memory, add `--max-jobs 2`.
 
 Rebuild, then let an existing configuration use the GPU:
 
@@ -237,9 +238,9 @@ nix build .#hyprwhspr-cuda --no-update-lock-file --no-link   # large; not in CI
 ```
 
 These checks build the native CPU extension, import the Cohere V2 model and
-processor, verify CPU-only PyTorch by default and new configuration values, exercise model
-listing/status without weights, verify packaged dependencies and OSD
-library discovery, exercise configuration commands without a user venv, and
-validate the NixOS service and permissions. They do not download models, capture
-audio, or start a desktop service; transcription, paste, and the OSD need a live
-NixOS desktop session.
+processor, verify that the default package's PyTorch is CPU-only, check new
+configuration values, exercise model listing/status without weights, verify
+packaged dependencies and OSD library discovery, exercise configuration
+commands without a user venv, and validate the NixOS service and permissions.
+They do not download models, capture audio, or start a desktop service;
+transcription, paste, and the OSD need a live NixOS desktop session.
