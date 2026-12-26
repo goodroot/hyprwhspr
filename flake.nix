@@ -10,8 +10,19 @@
       pkgs = import nixpkgs { inherit system; };
       llamaPkgs = import nixpkgs-llama { inherit system; };
       backends = import ./nix/backends.nix { inherit pkgs llamaPkgs; };
-      # CUDA is unfree, so only this instance allows it.
-      cudaPkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
+      # CUDA is unfree. Only this instance allows it, and only NVIDIA's EULAs plus
+      # the PyTorch wheels built against them; any other unfree package fails
+      # evaluation instead of slipping in.
+      cudaLicences = [ "CUDA EULA" "cuDNN EULA" "cuSPARSELt EULA" ];
+      cudaWheels = [ "torch" "triton" "cuda-bindings" ];
+      cudaPkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfreePredicate = pkg:
+          builtins.elem (nixpkgs.lib.getName pkg) cudaWheels
+          || builtins.all
+            (licence: licence.free or true || builtins.elem (licence.shortName or "") cudaLicences)
+            (nixpkgs.lib.toList (pkg.meta.license or [ ]));
+      };
       mkPackageWith = { extraBackends ? [ ], cudaSupport ? false }:
         (if cudaSupport then cudaPkgs else pkgs).callPackage ./nix/package.nix {
           inherit backends extraBackends cudaSupport;
