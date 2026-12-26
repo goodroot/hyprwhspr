@@ -134,6 +134,17 @@ class NixCohereTests(unittest.TestCase):
                              ('2.0-nano', 'Nix package runs on CPU'))
         probe.assert_not_called()
 
+    def test_auto_follows_the_gpu_on_the_nix_cuda_package(self):
+        config = self.config()
+        config.set_setting('cohere_transcribe_model', 'auto')
+        config.set_setting('cohere_transcribe_device', 'auto')
+        with mock.patch.dict(os.environ, {'HYPRWHSPR_NIX_CUDA': '1'}):
+            for vram, expected in ((24 * 2**30, ('2.0', '24 GB NVIDIA GPU')),
+                                   (4 * 2**30, ('2.0-nano', '4 GB NVIDIA GPU')),
+                                   (0, ('2.0-nano', 'no NVIDIA GPU'))):
+                with mock.patch.object(backend_installer, 'gpu_memory_bytes', return_value=vram):
+                    self.assertEqual(backend_installer.choose_cohere_model(config), expected)
+
     def test_missing_packaged_python_suggests_rebuild(self):
         ok, message = backend_installer.download_cohere_transcribe_model('2.0-nano')
         self.assertFalse(ok)
