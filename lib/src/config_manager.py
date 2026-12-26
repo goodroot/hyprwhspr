@@ -130,7 +130,7 @@ def build_default_config():
         'task': 'transcribe',  # "transcribe" (source language) or "translate" (to English)
         'sampling_strategy': 'beam_search',  # "beam_search" or "greedy" for Whisper decoding
         'beam_size': 5,  # Number of candidates tracked when using beam search
-        'threads': min(8, os.cpu_count() or 4),  # whisper.cpp / llama.cpp worker threads
+        'threads': min(8, os.cpu_count() or 4),  # whisper.cpp / llama.cpp / Cohere CPU worker threads
         # Shell command run after preprocessing, before paste. Stdin
         # receives the transcription; non-empty stdout replaces it.
         # Empty stdout leaves text unchanged (observer-only hooks).
