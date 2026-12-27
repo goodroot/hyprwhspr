@@ -1,4 +1,6 @@
 import sys
+import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -60,7 +62,7 @@ class PulseMonitorLifecycleTests(unittest.TestCase):
         with mock.patch.object(pulse_monitor, "pulsectl", fake_pulsectl, create=True):
             self.assertFalse(monitor._reconnect())
 
-        fake_pulsectl.Pulse.assert_called_once_with("hyprwhspr-monitor")
+        fake_pulsectl.Pulse.assert_called_once_with("hyprwhspr-monitor", connect=False)
         monitor._stop_event.wait.assert_called_once_with(2)
 
     def test_reconnect_does_not_open_connection_after_stop(self):
@@ -73,6 +75,94 @@ class PulseMonitorLifecycleTests(unittest.TestCase):
             self.assertFalse(monitor._reconnect())
 
         fake_pulsectl.Pulse.assert_not_called()
+
+    def _server_away_for(self, tries, default_source="mic"):
+        """A fake pulsectl whose server refuses the first `tries` connections."""
+        refused = [mock.Mock() for _ in range(tries)]
+        for pulse in refused:
+            pulse.connect.side_effect = RuntimeError("offline")
+        back = mock.Mock()
+        back.server_info.return_value.default_source_name = default_source
+        fake_pulsectl = types.SimpleNamespace(Pulse=mock.Mock(side_effect=[*refused, back]))
+        return fake_pulsectl, refused, back
+
+    def test_reconnect_outlasts_a_long_outage(self):
+        monitor = pulse_monitor.PulseAudioMonitor()
+        monitor._running = True
+        monitor._default_source_name = "mic"
+        old_pulse = monitor._pulse = mock.Mock()
+        monitor._stop_event.wait = mock.Mock(return_value=False)
+        fake_pulsectl, refused, back = self._server_away_for(7)
+
+        with mock.patch.object(pulse_monitor, "pulsectl", fake_pulsectl, create=True):
+            self.assertTrue(monitor._reconnect())
+
+        self.assertEqual(
+            [call.args[0] for call in monitor._stop_event.wait.call_args_list],
+            [2, 4, 8, 16, 30, 30, 30],
+        )
+        for pulse in (old_pulse, *refused):
+            pulse.close.assert_called_once_with()
+        back.close.assert_not_called()
+        # Waits for the server, never spawns one
+        back.connect.assert_called_once_with(autospawn=False)
+        self.assertIs(monitor._pulse, back)
+
+    def test_reconnect_reports_default_changed_during_outage(self):
+        changed = threading.Event()
+        seen = []
+        monitor = pulse_monitor.PulseAudioMonitor(
+            on_default_change_callback=lambda name: (seen.append(name), changed.set()))
+        monitor._running = True
+        monitor._default_source_name = "mic"
+        fake_pulsectl, _, _ = self._server_away_for(0, default_source="headset")
+
+        with mock.patch.object(pulse_monitor, "pulsectl", fake_pulsectl, create=True):
+            self.assertTrue(monitor._reconnect())
+
+        self.assertTrue(changed.wait(2))
+        self.assertEqual(seen, ["headset"])
+
+    def test_unhealthy_while_server_is_away(self):
+        class Disconnected(Exception):
+            pass
+
+        monitor = pulse_monitor.PulseAudioMonitor()
+        first = mock.Mock()
+        first.server_info.return_value.default_source_name = "mic"
+        first.event_listen.side_effect = Disconnected
+        fake_pulsectl, _, back = self._server_away_for(1)
+        fake_pulsectl.Pulse.side_effect = [first, *fake_pulsectl.Pulse.side_effect]
+        fake_pulsectl.PulseDisconnected = Disconnected
+        away, back_up, listening = threading.Event(), threading.Event(), threading.Event()
+
+        def wait(timeout):
+            away.set()
+            back_up.wait(5)
+            return False
+
+        def listen(timeout):
+            listening.set()
+            time.sleep(0.01)
+
+        back.event_listen.side_effect = listen
+        with (
+            mock.patch.object(pulse_monitor, "PULSECTL_AVAILABLE", True),
+            mock.patch.object(pulse_monitor, "pulsectl", fake_pulsectl, create=True),
+            mock.patch.object(monitor._stop_event, "wait", side_effect=wait),
+        ):
+            self.assertTrue(monitor.start())
+            try:
+                self.assertTrue(away.wait(5))
+                self.assertFalse(monitor.is_healthy())
+                back_up.set()
+                self.assertTrue(listening.wait(5))
+                self.assertTrue(monitor.is_healthy())
+            finally:
+                back_up.set()
+                monitor.stop()
+        self.assertFalse(monitor.is_healthy())
+        first.event_listen.assert_called_once()
 
 
 class SuspendMonitorLifecycleTests(unittest.TestCase):
