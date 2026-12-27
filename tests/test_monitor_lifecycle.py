@@ -37,6 +37,9 @@ class PulseMonitorLifecycleTests(unittest.TestCase):
         old_pulse.close.assert_called_once_with()
         thread_type.return_value.start.assert_called_once_with()
         self.assertIs(monitor._pulse, new_pulse)
+        # Joins a running server, never spawns one
+        fake_pulsectl.Pulse.assert_called_once_with("hyprwhspr-monitor", connect=False)
+        new_pulse.connect.assert_called_once_with(autospawn=False)
 
     def test_start_refuses_to_overlap_thread_that_is_still_stopping(self):
         monitor = pulse_monitor.PulseAudioMonitor()

@@ -62,8 +62,9 @@ class PulseAudioMonitor:
 
         try:
             self._stop_event.clear()
-            # Create pulse connection
-            self._pulse = pulsectl.Pulse('hyprwhspr-monitor')
+            # Connect to a running server; pulsectl's default would try to spawn one
+            self._pulse = pulsectl.Pulse('hyprwhspr-monitor', connect=False)
+            self._pulse.connect(autospawn=False)
 
             # Get initial default source
             try:
