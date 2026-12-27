@@ -11,6 +11,8 @@ try:
 except ImportError:
     PULSECTL_AVAILABLE = False
 
+RECONNECT_MAX_DELAY = 30  # seconds between tries while the server is away
+
 
 class PulseAudioMonitor:
     """Monitor for PulseAudio/PipeWire events"""
@@ -21,6 +23,7 @@ class PulseAudioMonitor:
         self._pulse = None
         self._monitor_thread = None
         self._running = False
+        self._connected = False
         self._stop_event = threading.Event()
         self._default_source_name = None
         self._pending_server_check = False  # Flag to defer server_info() outside callback
@@ -29,9 +32,10 @@ class PulseAudioMonitor:
             print("[PULSE_MONITOR] pulsectl not available, pulse monitoring disabled")
 
     def is_healthy(self) -> bool:
-        """Whether the event listener is running and can keep bindings fresh."""
+        """Whether the event listener is connected and can keep bindings fresh."""
         return bool(
             self._running
+            and self._connected
             and self._monitor_thread is not None
             and self._monitor_thread.is_alive()
         )
@@ -58,8 +62,9 @@ class PulseAudioMonitor:
 
         try:
             self._stop_event.clear()
-            # Create pulse connection
-            self._pulse = pulsectl.Pulse('hyprwhspr-monitor')
+            # Connect to a running server; pulsectl's default would try to spawn one
+            self._pulse = pulsectl.Pulse('hyprwhspr-monitor', connect=False)
+            self._pulse.connect(autospawn=False)
 
             # Get initial default source
             try:
@@ -78,6 +83,7 @@ class PulseAudioMonitor:
 
             # Start event listener thread
             self._running = True
+            self._connected = True
             self._monitor_thread = threading.Thread(target=self._event_loop, daemon=True)
             self._monitor_thread.start()
 
@@ -113,6 +119,7 @@ class PulseAudioMonitor:
                         self._check_default_source_change()
                 except pulsectl.PulseDisconnected:
                     # Server disconnected - likely a restart
+                    self._connected = False
                     print("[PULSE_MONITOR] PulseAudio server disconnected")
                     if self._running and self.on_server_restart:
                         # Run callback in separate thread
@@ -121,9 +128,9 @@ class PulseAudioMonitor:
                             daemon=True
                         ).start()
 
-                    # Try to reconnect
-                    if self._running:
-                        self._reconnect()
+                    # A closed connection can't be listened to; go on only with a new one
+                    if not self._reconnect():
+                        break
                 except Exception as e:
                     if self._running:  # Only log if we're supposed to be running
                         print(f"[PULSE_MONITOR] Error in event loop: {e}")
@@ -133,46 +140,48 @@ class PulseAudioMonitor:
         finally:
             if threading.current_thread() is self._monitor_thread:
                 self._running = False
+                self._connected = False
             print("[PULSE_MONITOR] Event loop exited")
 
     def _reconnect(self):
-        """Attempt to reconnect to pulse server"""
-        max_attempts = 5
-        for attempt in range(max_attempts):
-            if not self._running or self._stop_event.is_set():
-                return False
+        """Wait for the pulse server to return. False only when stopping."""
+        delay = 2
+        print("[PULSE_MONITOR] Reconnecting...")
+        while self._running and not self._stop_event.is_set():
+            pulse, self._pulse = self._pulse, None
+            self._close_quietly(pulse)
+            pulse = None
             try:
-                print(f"[PULSE_MONITOR] Reconnecting... (attempt {attempt + 1}/{max_attempts})")
-                if self._pulse:
-                    try:
-                        self._pulse.close()
-                    except Exception:
-                        pass
-
-                self._pulse = pulsectl.Pulse('hyprwhspr-monitor')
-                if not self._running or self._stop_event.is_set():
-                    self._pulse.close()
-                    self._pulse = None
+                # Wait for the server; pulsectl's default would try to spawn one
+                pulse = pulsectl.Pulse('hyprwhspr-monitor', connect=False)
+                pulse.connect(autospawn=False)
+                pulse.event_mask_set('server', 'source')
+                pulse.event_callback_set(self._event_callback)
+            except Exception:
+                self._close_quietly(pulse)
+                if self._stop_event.wait(delay):
                     return False
-                self._pulse.event_mask_set('server', 'source')
-                self._pulse.event_callback_set(self._event_callback)
+                delay = min(delay * 2, RECONNECT_MAX_DELAY)
+                continue
 
-                # Get new default source
-                try:
-                    server_info = self._pulse.server_info()
-                    self._default_source_name = server_info.default_source_name
-                except Exception:
-                    pass
+            if not self._running or self._stop_event.is_set():
+                self._close_quietly(pulse)
+                return False
+            self._pulse = pulse
+            # The default may have changed while nobody was listening
+            self._check_default_source_change()
+            self._connected = True
+            print("[PULSE_MONITOR] Reconnected successfully")
+            return True
+        return False
 
-                print("[PULSE_MONITOR] Reconnected successfully")
-                return True
-            except Exception as e:
-                if attempt < max_attempts - 1:
-                    if self._stop_event.wait(2):
-                        return False
-                else:
-                    print(f"[PULSE_MONITOR] Failed to reconnect after {max_attempts} attempts: {e}")
-                    return False
+    @staticmethod
+    def _close_quietly(pulse):
+        if pulse is not None:
+            try:
+                pulse.close()
+            except Exception:
+                pass
 
     def _event_callback(self, event):
         """Handle pulse events"""
