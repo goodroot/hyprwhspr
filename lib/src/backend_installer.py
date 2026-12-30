@@ -113,7 +113,6 @@ try:
     from .dependency_manifest import (
         canonical_name as _canonical_package_name,
         fingerprint as _graph_fingerprint,
-        option_argument as _graph_option_argument,
         package_name as _graph_package_name,
         parse_graph as _parse_manifest_graph,
         render_filtered as _render_filtered_manifest,
@@ -122,7 +121,6 @@ except ImportError:
     from dependency_manifest import (
         canonical_name as _canonical_package_name,
         fingerprint as _graph_fingerprint,
-        option_argument as _graph_option_argument,
         package_name as _graph_package_name,
         parse_graph as _parse_manifest_graph,
         render_filtered as _render_filtered_manifest,
@@ -135,12 +133,6 @@ except ImportError:
 
 def _plan_key(backend: str, provider: Optional[str], accelerated_variant: Optional[str]) -> str:
     return _dependency_plan_key(backend, provider, accelerated_variant, DependencyPlanError)
-
-
-def _requirements_option_argument(raw: str, short_option: str,
-                                  long_option: str) -> Optional[str]:
-    """Return a path argument for a pip requirements-file option, if present."""
-    return _graph_option_argument(raw, short_option, long_option, DependencyPlanError)
 
 
 def _manifest_closure(manifest: Path) -> tuple[Path, ...]:
@@ -1486,10 +1478,6 @@ def _manifest_requirement_specs(plan: DependencyPlan) -> dict[str, Optional[str]
     return requirements
 
 
-def _manifest_package_names(plan: DependencyPlan) -> set[str]:
-    return set(_manifest_requirement_specs(plan))
-
-
 def _distribution_for_import(probe: ImportProbe, manifest_names: set[str]) -> Optional[str]:
     """Map one import to exactly one distribution selected by the manifest."""
     candidates = {
@@ -2230,19 +2218,6 @@ def _prune_llama_runtimes() -> None:
                 shutil.rmtree(entry, ignore_errors=True)
     except OSError as exc:
         log_debug(f'Could not remove an older llama.cpp runtime: {exc}')
-
-
-def _extract_package_name(requirement_line: str) -> str:
-    """
-    Extract the package name from a requirements.txt line.
-    Handles version specifiers, extras, environment markers, and URL specs.
-    Examples:
-        'package>=1.0' -> 'package'
-        'package[extra]>=1.0' -> 'package'
-        'package>=1.0; python_version >= "3.8"' -> 'package'
-        'package @ https://...' -> 'package'
-    """
-    return _graph_package_name(requirement_line)
 
 
 def _filter_requirements(requirements_file: Path, skip_packages: list) -> Path:

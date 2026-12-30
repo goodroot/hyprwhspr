@@ -1155,60 +1155,6 @@ class GlobalShortcuts:
         """Set the callback function for shortcut activation"""
         self.callback = callback
     
-    def update_shortcut(self, new_key: str) -> bool:
-        """Update the shortcut key combination"""
-        try:
-            # Parse the new key combination
-            new_target_keys = self._parse_key_combination(new_key)
-            
-            # Update the configuration
-            self.primary_key = new_key
-            self.target_keys = new_target_keys
-            
-            log(f"Updated global shortcut to: {new_key}")
-            return True
-            
-        except Exception as e:
-            log(f"Failed to update shortcut: {e}")
-            return False
-    
-    def test_shortcut(self) -> bool:
-        """Test if shortcuts are working by temporarily setting a test callback"""
-        original_callback = self.callback
-        test_triggered = threading.Event()
-        
-        def test_callback():
-            log("Test shortcut triggered!")
-            test_triggered.set()
-        
-        # Set test callback
-        self.callback = test_callback
-        
-        log(f"Press {self.primary_key} within 10 seconds to test...")
-        
-        # Wait for test trigger
-        if test_triggered.wait(timeout=10):
-            log("Shortcut test successful!")
-            result = True
-        else:
-            log("ERROR: Shortcut test failed - no trigger detected")
-            result = False
-        
-        # Restore original callback
-        self.callback = original_callback
-        return result
-    
-    def get_status(self) -> dict:
-        """Get the current status of global shortcuts"""
-        return {
-            'is_running': self.is_running,
-            'is_active': self.is_active(),
-            'primary_key': self.primary_key,
-            'target_keys': [self._keycode_to_name(k) for k in self.target_keys],
-            'pressed_keys': [self._keycode_to_name(k) for k in self.pressed_keys],
-            'device_count': len(self.devices)
-        }
-    
     def __del__(self):
         """Cleanup when object is destroyed"""
         try:
@@ -1217,10 +1163,6 @@ class GlobalShortcuts:
             pass
 
 # Utility functions for key handling
-def normalize_key_name(key_name: str) -> str:
-    """Normalize key names for consistent parsing"""
-    return key_name.lower().strip().replace(' ', '')
-
 def _string_to_keycode_standalone(key_string: str) -> Optional[int]:
     """Standalone version of string to keycode conversion for use outside GlobalShortcuts class.
 

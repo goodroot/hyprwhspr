@@ -2284,10 +2284,3 @@ except Exception:
         except Exception as e:
             log(f"Clipboard+hotkey injection failed: {e}")
             return False
-
-    def _inject_via_clipboard(self, text: str) -> bool:
-        """Fallback: copy text to clipboard when no paste tool is available."""
-        if self._copy_text_to_clipboard(text):
-            log("Text copied to clipboard (no paste tool available)")
-            return True
-        return False

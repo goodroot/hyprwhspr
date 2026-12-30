@@ -425,12 +425,6 @@ class PywhispercppBackend(TranscriptionBackend):
             traceback.print_exc()
             return ""
 
-    @staticmethod
-    def _model_files(model_name: str):
-        """Installed files for model_name: multilingual first, then English-only."""
-        names = (f"ggml-{model_name}.bin", f"ggml-{model_name}.en.bin")
-        return [PYWHISPERCPP_MODELS_DIR / n for n in names if (PYWHISPERCPP_MODELS_DIR / n).is_file()]
-
     def _model_arg(self, model_name: str) -> str:
         """Use a verified local file; never let pywhispercpp download in-place."""
         self.model_load_error = None

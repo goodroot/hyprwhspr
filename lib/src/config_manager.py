@@ -449,11 +449,6 @@ class ConfigManager:
         """Get all configuration settings"""
         return self.config.copy()
     
-    def reset_to_defaults(self):
-        """Reset configuration to default values"""
-        self.config = copy.deepcopy(self.default_config)
-        print("Configuration reset to defaults")
-    
     def get_temp_directory(self) -> Path:
         """Get the temporary directory for audio files"""
         # Use user-writable temp directory instead of system installation directory
@@ -464,28 +459,9 @@ class ConfigManager:
         """Get the word overrides dictionary"""
         return self.config.get('word_overrides', {}).copy()
     
-    def add_word_override(self, original: str, replacement: str):
-        """Add or update a word override"""
-        if 'word_overrides' not in self.config:
-            self.config['word_overrides'] = {}
-        self.config['word_overrides'][original.lower().strip()] = replacement.strip()
-    
-    def remove_word_override(self, original: str):
-        """Remove a word override"""
-        if 'word_overrides' in self.config:
-            self.config['word_overrides'].pop(original.lower().strip(), None)
-    
-    def clear_word_overrides(self):
-        """Clear all word overrides"""
-        self.config['word_overrides'] = {}
-
     def get_filter_filler_words(self) -> bool:
         """Check if filler word filtering is enabled"""
         return self.config.get('filter_filler_words', False)
-
-    def set_filter_filler_words(self, enabled: bool):
-        """Enable or disable filler word filtering"""
-        self.config['filter_filler_words'] = bool(enabled)
 
     def get_filler_words(self) -> list:
         """Get the list of filler words to filter"""
@@ -499,23 +475,6 @@ class ConfigManager:
             print(f"Warning: hallucination_markers must be a list, got {type(markers).__name__}; using defaults")
             return list(DEFAULT_HALLUCINATION_MARKERS)
         return list(markers)
-
-    def add_filler_word(self, word: str):
-        """Add a word to the filler words list"""
-        word = word.lower().strip()
-        if word:
-            filler_words = self.get_filler_words()
-            if word not in filler_words:
-                filler_words.append(word)
-                self.config['filler_words'] = filler_words
-
-    def remove_filler_word(self, word: str):
-        """Remove a word from the filler words list"""
-        word = word.lower().strip()
-        filler_words = self.get_filler_words()
-        if word in filler_words:
-            filler_words.remove(word)
-            self.config['filler_words'] = filler_words
 
     def migrate_api_key_to_credential_manager(self) -> bool:
         """

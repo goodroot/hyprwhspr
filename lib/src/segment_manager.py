@@ -179,21 +179,6 @@ class SegmentManager:
             pass
         return total
 
-    def get_session_size(self) -> int:
-        """Return total bytes of segments in current session."""
-        total = 0
-        for filepath in self.segments:
-            try:
-                if filepath.exists():
-                    total += filepath.stat().st_size
-            except Exception:
-                pass
-        return total
-
-    def get_elapsed_seconds(self) -> float:
-        """Calculate total recording time across all segments."""
-        return sum(self.segment_durations)
-
     def cleanup_oldest(self) -> bool:
         """
         Remove oldest segments if over size limit.
@@ -248,26 +233,6 @@ class SegmentManager:
         self.session_id = None
         self.session_start_time = None
 
-    def clear_all(self):
-        """Delete all segments in the directory."""
-        try:
-            if self.segments_dir.exists():
-                for f in self.segments_dir.iterdir():
-                    if f.is_file() and f.suffix == '.wav':
-                        f.unlink()
-                        print(f"[SEGMENT] Deleted: {f.name}")
-        except Exception as e:
-            print(f"[SEGMENT] Error clearing all segments: {e}")
-
-        self.segments = []
-        self.segment_durations = []
-        self.session_id = None
-        self.session_start_time = None
-
     def has_segments(self) -> bool:
         """Return True if current session has any segments."""
         return len(self.segments) > 0
-
-    def get_segment_count(self) -> int:
-        """Return number of segments in current session."""
-        return len(self.segments)

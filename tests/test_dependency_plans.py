@@ -148,13 +148,10 @@ class DependencyPlanTests(unittest.TestCase):
                 stderr='_ARRAY_API not found', distributions=('PyGObject',)),
         ]
         verification = backend_installer.DependencyVerification(False, failures=failures)
-        with mock.patch.object(
-                backend_installer, '_manifest_package_names',
-                return_value={'soxr', 'sounddevice', 'pygobject'}):
-            self.assertEqual(
-                backend_installer._repairable_distributions(plan, verification),
-                ['sounddevice', 'soxr'],
-            )
+        self.assertEqual(
+            backend_installer._repairable_distributions(plan, verification),
+            ['sounddevice', 'soxr'],
+        )
 
     def test_venv_extension_with_inherited_numpy_relocates_numpy(self):
         plan = self.plan('cohere-transcribe')

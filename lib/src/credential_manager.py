@@ -126,50 +126,6 @@ def get_credential(provider: str) -> Optional[str]:
     return expand_env(value) if isinstance(value, str) else value
 
 
-def list_credentials() -> Dict[str, str]:
-    """
-    List all stored credentials (keys are masked).
-    
-    Returns:
-        Dictionary mapping provider to masked key (e.g., 'sk-...****')
-    """
-    credentials = _load_credentials()
-    # ${VAR} tokens are not expanded here — they appear as literals in masked output.
-    masked = {}
-    
-    for provider, key in credentials.items():
-        if len(key) > 8:
-            # Show first 4 chars and last 4 chars, mask the middle
-            masked_key = f"{key[:4]}...{key[-4:]}"
-        else:
-            masked_key = "****"
-        masked[provider] = masked_key
-    
-    return masked
-
-
-def delete_credential(provider: str) -> bool:
-    """
-    Delete stored credential for a provider.
-    
-    Args:
-        provider: Provider identifier
-    
-    Returns:
-        True if successful, False otherwise
-    """
-    try:
-        credentials = _load_credentials()
-        if provider in credentials:
-            del credentials[provider]
-            _save_credentials(credentials)
-            return True
-        return False
-    except Exception as e:
-        log_error(f"Failed to delete credential for {provider}: {e}")
-        return False
-
-
 def mask_api_key(key: str) -> str:
     """
     Mask an API key for display purposes.

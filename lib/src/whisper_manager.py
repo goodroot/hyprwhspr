@@ -37,11 +37,6 @@ except ImportError:
     from backend_utils import normalize_backend, redact_url, release_memory
 
 try:
-    from .backend_installer import PYWHISPERCPP_MODELS_DIR
-except ImportError:
-    from backend_installer import PYWHISPERCPP_MODELS_DIR
-
-try:
     from .backends import BACKENDS, PywhispercppBackend
 except ImportError:
     from backends import BACKENDS, PywhispercppBackend
@@ -522,40 +517,6 @@ class WhisperManager:
             return False
         with self._model_lock:
             return set_model(model_name)
-
-    def get_current_model(self) -> str:
-        """Get the current model name ('' for backends without a local model)"""
-        return self.current_model or ''
-
-    def get_available_models(self) -> list:
-        """Get list of available whisper models"""
-        models_dir = PYWHISPERCPP_MODELS_DIR
-        available_models = []
-
-        # Look for the supported model files
-        supported_models = ['tiny', 'base', 'small', 'medium', 'large']
-
-        for model in supported_models:
-            # Check for both multilingual and English-only versions
-            # Prefer multilingual for better language auto-detection
-            model_files = [
-                models_dir / f"ggml-{model}.bin",      # Multilingual (preferred)
-                models_dir / f"ggml-{model}.en.bin"   # English-only (fallback)
-            ]
-
-            for model_file in model_files:
-                if model_file.exists():
-                    # Add model name with suffix if it's English-only
-                    if model_file.name.endswith('.en.bin'):
-                        model_name = f"{model}.en"
-                    else:
-                        model_name = model
-
-                    if model_name not in available_models:
-                        available_models.append(model_name)
-                    break  # Don't add both versions of same model
-
-        return sorted(available_models)
 
     def get_backend_info(self) -> str:
         """Get information about the current backend"""
