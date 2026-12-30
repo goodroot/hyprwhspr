@@ -748,12 +748,12 @@ class RecordingMixin:
             # Write recording status to file for tray script
             self._write_recording_status(False)
 
-            # Restore system audio if it was ducked or paused
-            self._restore_recording_playback(session)
-
             # Stop audio capture
             self._wait_for_start_settled()
             audio_data = self.audio_capture.stop_recording()
+
+            # Unduck or resume only once the mic is off, or the music is recorded
+            self._restore_recording_playback(session)
             self._save_debug_recording(audio_data)
 
             # Continuous mode: a chunk still transcribing (or parked behind a

@@ -297,6 +297,49 @@ class ContinuousAutostopTests(unittest.TestCase):
         # ...and the tail is judged with the chunk's delivery known
         app._process_audio.assert_called_once_with([0.1], silent_tail=True, stopped_at=mock.ANY)
 
+    def test_playback_returns_after_the_mic_is_off_and_before_anything_slow(self):
+        for failure in (None, RuntimeError('capture stop failed')):
+            with self.subTest(failure=failure):
+                app = self.main.hyprwhsprApp.__new__(self.main.hyprwhsprApp)
+                app._recording_lock = threading.Lock()
+                app._recording_finalizing = threading.Event()
+                app._recording_session = session = object()
+                app.is_recording = True
+                app._ptt_press_time = None
+                app._ptt_locked = False
+                app._current_language_override = None
+                app._live_typing = None
+                order = []
+                for name in ('_autostop_stop_silence_monitor', '_clear_mic_osd_preview_text',
+                             '_set_visualizer_state', '_stop_audio_level_monitoring',
+                             '_write_recording_status', '_save_debug_recording',
+                             '_notify_capture', '_show_result_and_hide',
+                             '_continuous_stop_silence_monitor'):
+                    setattr(app, name, mock.Mock())
+                app._wait_for_start_settled = lambda: order.append('start settled')
+                app._restore_recording_playback = mock.Mock(
+                    side_effect=lambda *a: order.append('playback'))
+                app._process_audio = lambda *a, **k: order.append('transcribe')
+                app._is_zero_volume = mock.Mock(return_value=False)
+                app.whisper_manager = mock.Mock()
+                app.audio_manager = mock.Mock()
+                app.audio_manager.play_stop_sound.side_effect = lambda: order.append('stop sound')
+                app.audio_capture = mock.Mock()
+
+                def stop():
+                    order.append('mic off')
+                    if failure:
+                        raise failure
+                    return [0.1]
+                app.audio_capture.stop_recording.side_effect = stop
+                with patch_app_global(self.main.hyprwhsprApp, 'log', mock.Mock()):
+                    app._stop_recording()
+                expected = ['start settled', 'mic off', 'playback']
+                if not failure:
+                    expected += ['stop sound', 'transcribe']
+                self.assertEqual(order, expected)
+                app._restore_recording_playback.assert_called_once_with(session)
+
     def test_stop_does_not_wait_on_a_model_load(self):
         app = self._flush_app(np.ones(10, dtype=np.float32))
         app._continuous_silence_stop = threading.Event()
