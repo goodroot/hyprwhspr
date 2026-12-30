@@ -8,18 +8,23 @@ base="${XDG_DATA_HOME:-$HOME/.local/share}/hyprwhspr"
 recorded_python=""
 if [[ -f "$base/interpreter" ]]; then IFS= read -r recorded_python < "$base/interpreter" || true; fi
 for python in "$recorded_python" /usr/bin/python3 /usr/local/bin/python3; do
-    if [[ -x "$python" ]] && "$python" -I -B -c 'import sys; sys.exit(not ((3, 11) <= sys.version_info[:2] <= (3, 15)))' 2>/dev/null; then
+    if [[ -x "$python" ]] && "$python" -I -S -B -c 'import sys; sys.exit(not ((3, 11) <= sys.version_info[:2] <= (3, 15)))' 2>/dev/null; then
         exec "$python" -I -B -c '
-import json,os,runpy,sys
-from pathlib import Path
-base=Path(sys.argv.pop(1))
+import json,os,sys
+base=sys.argv.pop(1)
 try:
-    generation=json.loads((base/"current.json").read_text(encoding="utf-8"))
+    with open(os.path.join(base,"current.json"),encoding="utf-8") as stream: generation=json.load(stream)
+    source=os.path.join(generation["root"],"lib/src")
     os.environ["HYPRWHSPR_RESOLVED_GENERATION"]=json.dumps(generation)
-    script=Path(generation["root"])/"lib/src/managed_install.py"
-    sys.path.insert(0,str(script.parent))
-    sys.argv=[str(script),"launch",*sys.argv[1:]]
-    runpy.run_path(str(script),run_name="__main__")
+    sys.path.insert(0,source)
+    if os.path.isfile(os.path.join(source,"managed_launch.py")):
+        from managed_launch import main
+        sys.exit(main(sys.argv[1:],generation))
+    # A release from before managed_launch.py.
+    import runpy
+    script=os.path.join(source,"managed_install.py")
+    sys.argv=[script,"launch",*sys.argv[1:]]
+    runpy.run_path(script,run_name="__main__")
 except (OSError,ValueError,KeyError) as exc:
     sys.exit(f"Managed installation unavailable: {exc}. Run bootstrap --repair.")
 ' "$base" "$@"
