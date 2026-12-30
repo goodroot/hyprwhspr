@@ -76,7 +76,6 @@ class CredentialManagerTests(unittest.TestCase):
                 self.credentials_file.write_text(json.dumps(value), encoding="utf-8")
                 self.assertEqual(self.module._load_credentials(), {})
                 self.assertIsNone(self.module.get_credential("provider"))
-                self.assertEqual(self.module.list_credentials(), {})
 
 
 if __name__ == "__main__":

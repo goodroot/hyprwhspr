@@ -137,13 +137,6 @@ class AudioMonitor:
         if self.callback:
             self.callback(peak, samples)
     
-    def get_default_device(self):
-        """Get info about the default input device."""
-        try:
-            return _load_sounddevice().query_devices(kind='input')
-        except Exception as e:
-            return {"name": f"Error: {e}"}
-    
     def list_devices(self):
         """List all available audio input devices."""
         devices = []

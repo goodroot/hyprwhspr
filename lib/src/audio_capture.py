@@ -78,7 +78,6 @@ class AudioCapture:
         # Recording state
         self.is_recording = False
         self._record_stop_event = threading.Event()
-        self.is_monitoring = False
         self.audio_data = []
         self._buffered_samples = 0
         self._buffer_capped = False
@@ -91,11 +90,9 @@ class AudioCapture:
         
         # Threading
         self.record_thread = None
-        self.monitor_thread = None
         self.lock = threading.Lock()
         
         # Callbacks
-        self.level_callback = None
         self.streaming_callback = None  # For realtime streaming backends
         
         # Audio stream
@@ -118,7 +115,6 @@ class AudioCapture:
         self.recovery_lock = threading.Lock()
         self.last_callback_monotonic = 0.0  # Timestamp of last callback
         self.frames_since_start = 0  # Frame count for success criteria
-        self.recovery_start_time = 0.0  # When recovery started
         self._last_recovery_attempt_time = 0.0  # Track when recovery last started (for cooldown)
 
         # Thread cleanup tracking
@@ -620,34 +616,6 @@ class AudioCapture:
             return None
         except Exception:
             return None
-    
-    def set_device(self, device_id):
-        """Set the audio input device"""
-        try:
-            if device_id is None:
-                # Reset to system default - re-initialize to get fresh default
-                self.preferred_device_id = None
-                self._initialize_sounddevice()
-            else:
-                # Validate device exists and has input channels
-                device_info = sd.query_devices(device=device_id, kind='input')
-                if device_info['max_input_channels'] > 0:
-                    # Binding a concrete index overrides any source pin.
-                    self._clear_pulse_source_env()
-                    self._input_selection_error = None
-                    self.preferred_device_id = device_id
-                    self._set_sd_default_input(device_id)
-                    self.device_info = device_info
-                    self.device_id = device_id
-                    log(f"Audio device changed to: {device_info['name']} (ID: {device_id})")
-                    return True
-                else:
-                    log(f"Device {device_id} has no input channels")
-                    return False
-                    
-        except Exception as e:
-            log(f"Error setting audio device: {e}")
-            return False
     
     # Generic routing words common to many source/device names — useless for
     # discriminating between devices, so excluded from token matching.
@@ -1582,74 +1550,6 @@ class AudioCapture:
                     self._start_keepalive()
                 self._cleanup_complete.set()
 
-    def start_monitoring(self, level_callback: Optional[Callable[[float], None]] = None):
-        """Start monitoring audio levels without recording"""
-        if self.is_monitoring:
-            return
-            
-        if not self.is_available():
-            log("Audio capture not available for monitoring")
-            return
-            
-        self.level_callback = level_callback
-        self.is_monitoring = True
-        
-        try:
-            # Start monitoring thread
-            self.monitor_thread = threading.Thread(target=self._monitor_audio, daemon=True)
-            self.monitor_thread.start()
-            
-        except Exception as e:
-            log(f"Failed to start audio monitoring: {e}")
-            self.is_monitoring = False
-    
-    def stop_monitoring(self):
-        """Stop monitoring audio levels"""
-        self.is_monitoring = False
-        
-        if self.monitor_thread and self.monitor_thread.is_alive():
-            self.monitor_thread.join(timeout=1.0)
-    
-    def _monitor_audio(self):
-        """Internal method to monitor audio levels"""
-        try:
-            # Callback function for monitoring
-            def monitor_callback(indata, frames, time_info, status):
-                if status:
-                    log(f"Monitor callback status: {status}")
-                
-                if self.is_monitoring and not self.is_recording:
-                    # Calculate RMS level
-                    audio_chunk = indata[:, 0]  # Get mono channel
-                    level = np.sqrt(np.mean(audio_chunk**2))
-                    self.current_level = level
-                    
-                    # Call callback if provided
-                    if self.level_callback:
-                        self.level_callback(level)
-            
-            # Start monitoring stream
-            with sd.InputStream(
-                samplerate=self.sample_rate,
-                channels=self.channels,
-                dtype=self.dtype,
-                blocksize=self.chunk_size,
-                callback=monitor_callback
-            ):
-                # Keep monitoring while is_monitoring is True and not recording
-                while self.is_monitoring:
-                    if self.is_recording:
-                        # If recording, just use the current level from recording
-                        if self.level_callback:
-                            self.level_callback(self.current_level)
-                    
-                    time.sleep(0.05)  # ~20Hz update rate
-                
-        except Exception as e:
-            log(f"Error in monitoring thread: {e}")
-        finally:
-            log("Audio monitoring thread finished")
-    
     def get_audio_level(self) -> float:
         """Get the current audio level (0.0 to 1.0)"""
         return min(1.0, self.current_level * 10)  # Scale for better visualization
@@ -1708,49 +1608,6 @@ class AudioCapture:
         # A leftover stream may be wedged; abort it with timeout protection
         if stream is not None:
             self._teardown_stream_with_timeout(stream, "leftover cleanup", abort=True)
-    
-    def is_recovery_successful(self) -> bool:
-        """
-        Check if recovery was successful using objective callback-based criteria.
-
-        Recovery is successful if:
-        - At least 2 callbacks received (reduced from 3 for faster recovery)
-        - last_callback_monotonic updated within 2.0s after recovery start (increased from 0.8s)
-
-        More lenient criteria to handle:
-        - Post-suspend CPU throttling
-        - Slow audio driver reinitialization
-        - USB device enumeration delays
-        """
-        if self.recovery_start_time == 0.0:
-            return False
-
-        now = time.monotonic()
-        time_since_recovery = now - self.recovery_start_time
-
-        # Read shared state with lock held to avoid data race
-        with self.lock:
-            frames_count = self.frames_since_start
-            last_callback_time = self.last_callback_monotonic
-
-        # Check timing: callback must have been received within 2.0s of recovery start
-        # (increased from 0.8s to handle slow post-suspend recovery)
-        if time_since_recovery > 2.0:
-            # Too much time has passed, check if we got callbacks
-            if frames_count >= 2 and last_callback_time > self.recovery_start_time:
-                # Got callbacks and they were recent enough
-                return True
-            return False
-
-        # Still within timeout window, check if we're getting callbacks
-        # Need at least 2 callbacks (reduced from 3) and they must be recent
-        if frames_count >= 2:
-            # Check if last callback was recent (within last 0.5s)
-            # (increased from 0.2s to handle CPU throttling)
-            if now - last_callback_time < 0.5:
-                return True
-
-        return False
     
     def recover_audio_capture(self, reason: str, streaming_callback: Optional[Callable[[np.ndarray], None]] = None) -> bool:
         """
@@ -1946,8 +1803,6 @@ class AudioCapture:
         try:
             if self.is_recording:
                 self.stop_recording()
-            if self.is_monitoring:
-                self.stop_monitoring()
             self._stop_keepalive()
         except Exception:
             pass  # Ignore errors during cleanup

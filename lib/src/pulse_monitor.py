@@ -244,14 +244,3 @@ class PulseAudioMonitor:
                 self._pulse = None
 
         print("[PULSE_MONITOR] Stopped monitoring")
-
-    def get_default_source_name(self) -> str:
-        """Get current default source name"""
-        if not self._pulse:
-            return None
-
-        try:
-            server_info = self._pulse.server_info()
-            return server_info.default_source_name
-        except Exception:
-            return None
