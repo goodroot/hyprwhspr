@@ -1455,42 +1455,18 @@ def launch(args):
         return 0
     if args and args[0] == 'state' and any(x in args for x in ('reset', '--all')):
         raise RuntimeError('Managed dependency state belongs to a generation. Use install repair.')
+    # Absent beside the copy published for bootstrap, and recovery can remove the
+    # payload it lives in: load it here, neither sooner nor later.
+    from managed_launch import start_generation
     lifecycle_mutation = args and args[0] in ('setup', 'backend', 'state', 'install', 'systemd', 'waybar', 'noctalia', 'model', 'config')
     if lifecycle_mutation:
         with install.lock():
             install.recover()
             # Recovery may restore a different pointer and remove the generation
             # the shell resolver observed. Resolve all child paths under the lock.
-            return _launch_generation(args, install.generation_state(), install.lock_fd)
+            return start_generation(args, install.generation_state(), install.lock_fd)
     generation = json.loads(resolved) if resolved else install.generation_state()
-    return _launch_generation(args, generation)
-
-
-def _launch_generation(args, generation, lock_fd=None):
-    if not generation:
-        raise RuntimeError('No managed generation. Run the bootstrap installer.')
-    env = clean_env()
-    pinned = (generation.get('xdg') or {}).get('config')
-    if pinned:
-        env['XDG_CONFIG_HOME'] = pinned
-    if args[:1] == ['--managed-tray']:
-        env.update(HYPRWHSPR_ROOT=generation['root'],
-                   HYPRWHSPR_BACKEND_ENV=(generation.get('backend') or generation['cli'])['path'])
-        script = Path(generation['root']) / 'config/hyprland/hyprwhspr-tray.sh'
-        os.execve('/bin/bash', ['/bin/bash', str(script), *args[1:]], env)
-    root = Path(generation['root'])
-    kind = 'backend' if not args or args[0] in ('test', 'transcribe') else 'cli'
-    env_spec = generation.get(kind)
-    if not env_spec:
-        raise RuntimeError('No transcription environment. Run hyprwhspr setup.')
-    env.update(HYPRWHSPR_ROOT=str(root), HYPRWHSPR_GENERATION=json.dumps(generation),
-               HYPRWHSPR_BACKEND_ENV=(generation.get('backend') or generation['cli'])['path'],
-               PYTHONDONTWRITEBYTECODE='1')
-    command = [str(Path(env_spec['path']) / 'bin/python'), '-s', str(root / 'lib/cli.py' if args else root / 'lib/main.py'), *args]
-    if lock_fd is not None:
-        env['HYPRWHSPR_INSTALL_LOCK_FD'] = str(lock_fd)
-        return subprocess.run(command, env=env, pass_fds=(lock_fd,)).returncode
-    os.execve(command[0], command, env)
+    return start_generation(args, generation)
 
 
 def service_content(root, launcher, xdg=None):

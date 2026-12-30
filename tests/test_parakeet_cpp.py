@@ -131,15 +131,16 @@ class NativeTests(unittest.TestCase):
     def test_reinit_only_for_vulkan(self):
         for device, expected in (('cpu', False), ('vulkan', True)):
             self.backend.device = device
-            self.assertEqual((self.backend.reinit_on_idle, self.backend.reinit_on_resume), (expected, expected))
+            self.assertEqual((self.backend.reinit_after_sleep, self.backend.reinit_on_resume), (expected, expected))
 
-    def test_cpu_long_idle_transcribes_without_reload(self):
+    def test_cpu_transcribes_after_sleep_without_reload(self):
         manager = WhisperManager(config_manager=ConfigStub({'transcription_backend': 'parakeet-cpp'}))
         backend = ParakeetCppBackend(manager)
         backend._context, backend._library, backend.device = 123, self.library, 'cpu'
         manager._backend = backend
         manager.ready = True
-        manager._last_use_time = 1.0  # far beyond the 30-minute idle threshold
+        manager._last_use_time = 1.0
+        manager._slept_at_last_use -= 3600
         self.library.parakeet_capi_transcribe_pcm.return_value = None
         self.library.parakeet_capi_last_error.return_value = b'x'
         manager.transcribe_audio(np.full(3200, 0.1, dtype=np.float32))

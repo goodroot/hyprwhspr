@@ -60,7 +60,7 @@ class PywhispercppModelFileTests(unittest.TestCase):
         ggml.ggml_backend_dev_type.side_effect = lambda i: kinds[i]
         with mock.patch.object(pywhispercpp_backend, 'open', mock.mock_open(read_data=maps), create=True), \
                 mock.patch.object(pywhispercpp_backend.ctypes, 'CDLL', return_value=ggml) as load:
-            result = self.backend.reinit_on_idle
+            result = self.backend.reinit_after_sleep
         return result, [call.args[0] for call in load.call_args_list]
 
     def test_long_idle_reloads_unless_ggml_has_only_the_cpu(self):
@@ -79,7 +79,7 @@ class PywhispercppModelFileTests(unittest.TestCase):
         self.backend._pywhisper_model = object()
         self.assertEqual(self._idle_reload([0], ['libwhisper.so.1']), (True, []))
         with mock.patch.object(pywhispercpp_backend, 'open', side_effect=OSError, create=True):
-            self.assertTrue(self.backend.reinit_on_idle)
+            self.assertTrue(self.backend.reinit_after_sleep)
 
     def test_nix_reports_packaged_cpu_without_probing_host_gpu(self):
         with mock.patch.dict('os.environ', {'HYPRWHSPR_INSTALL_METHOD': 'nix'}), \

@@ -167,10 +167,9 @@ def split_for_transcription(audio_data, sample_rate: int, max_seconds: int):
 class Qwen3AsrBackend(TranscriptionBackend):
     name = "qwen3-asr"
     loads_in_background = True
-    # Idle reinit exists to refresh a GPU context invalidated by suspend. The
-    # sidecar holds its own context out of process, so a long idle costs nothing
-    # and reloading would only make the next recording pay a full model load.
-    reinit_on_idle = False
+    # The resume handler restarts the sidecar, which holds the GPU context out of
+    # process; reloading before a transcription would only add a full model load.
+    reinit_after_sleep = False
     reinit_on_resume = True
 
     def __init__(self, manager):

@@ -359,7 +359,7 @@ class RecoveryMixin:
 
             # After successful audio recovery, also reinitialize model if needed
             # This handles suspend/resume cases where CUDA context is invalid
-            model_reinit_success = self.whisper_manager.reinitialize_after_resume(only_if_idle=True)
+            model_reinit_success = self.whisper_manager.reinitialize_after_resume(only_if_slept=True)
             if not model_reinit_success:
                 log("[RECOVERY] Model reinitialization failed after audio recovery")
 
