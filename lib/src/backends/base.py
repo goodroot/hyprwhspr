@@ -36,7 +36,7 @@ class TranscriptionBackend:
 
     name = ''                 # canonical backend key, e.g. 'onnx-asr'
     is_local = True           # False: rest-api, realtime-ws (no model lock / unload no-op)
-    reinit_on_idle = False    # long-idle (>30 min) reinit before transcribing
+    reinit_after_sleep = False  # slept since last use: reinit before transcribing
     reinit_on_resume = False  # reinit after suspend/resume recovery
     loads_in_background = False  # load can outlast startup (GPU transfer, sidecar, first-run download)
     streams_audio = False     # consumes audio live over a connection (realtime-ws)
@@ -94,7 +94,7 @@ class TranscriptionBackend:
         raise NotImplementedError
 
     def reinitialize(self) -> bool:
-        """Refresh stale model/connection state (idle or suspend/resume)."""
+        """Refresh stale model/connection state (suspend/resume)."""
         return True
 
     def unload(self) -> None:

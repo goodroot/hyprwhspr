@@ -132,7 +132,7 @@ class InitLifecycleTests(unittest.TestCase):
         self.assertTrue(manager.initialize())
         results = []
         with manager._model_lock:   # a transcription in flight
-            for kwargs in ({'only_if_idle': True},):   # used moments ago: not idle
+            for kwargs in ({'only_if_slept': True},):   # no sleep since last use
                 manager._last_use_time = wm.time.monotonic()
                 check = threading.Thread(
                     target=lambda: results.append(manager.reinitialize_after_resume(**kwargs)))
@@ -141,6 +141,42 @@ class InitLifecycleTests(unittest.TestCase):
                 self.assertFalse(check.is_alive())
         self.assertEqual(results, [True])
         self.assertNotIn('reinitialize', [e[0] for e in events])
+
+    def _fresh_check(self, slept, loaded=True):
+        """Events and logs of a dictation long after the last one, `slept` seconds of it suspended."""
+        events, logs = [], []
+        cls = self._resumable(events)
+        cls.reinit_after_sleep = True
+        manager = self._manager(cls)
+        self.assertTrue(manager.initialize())
+        with mock.patch.object(wm, '_seconds_slept', return_value=500.0):
+            manager._last_use_time = 1.0  # long ago by the awake clock
+        manager._backend.is_loaded = loaded
+        with mock.patch.object(wm, '_seconds_slept', return_value=500.0 + slept), \
+                mock.patch.object(wm, 'log', side_effect=logs.append):
+            self.assertTrue(manager._ensure_backend_fresh_locked('cohere-transcribe'))
+            self.assertTrue(manager.reinitialize_after_resume(only_if_slept=True))
+        return [kind for kind, _ in events].count('reinitialize'), logs
+
+    def test_awake_idle_never_reloads(self):
+        self.assertEqual(self._fresh_check(slept=0)[0], 0)
+
+    def test_any_sleep_since_last_use_reloads(self):
+        count, logs = self._fresh_check(slept=20)
+        self.assertEqual(count, 2)  # before a dictation, and in microphone recovery
+        self.assertIn('System slept', logs[0])
+
+    def test_a_model_lost_to_a_failed_reload_comes_back(self):
+        count, logs = self._fresh_check(slept=0, loaded=False)
+        self.assertEqual(count, 1)
+        self.assertIn('Model not loaded', logs[0])
+
+    def test_use_marks_the_sleep_so_far(self):
+        manager = self._manager(make_fake_backend_cls([]))
+        with mock.patch.object(wm, '_seconds_slept', return_value=900.0):
+            self.assertFalse(manager._slept_since_last_use())  # never used
+            manager._last_use_time = wm.time.monotonic()
+            self.assertFalse(manager._slept_since_last_use())
 
     def test_resume_sees_an_unload_that_won_the_lock(self):
         events = []
@@ -164,7 +200,7 @@ class InitLifecycleTests(unittest.TestCase):
         with mock.patch.object(wm, 'release_memory', return_value=False):
             self.assertTrue(manager.unload_model())
         self.assertTrue(manager.reinitialize_after_resume())
-        self.assertTrue(manager.reinitialize_after_resume(only_if_idle=True))
+        self.assertTrue(manager.reinitialize_after_resume(only_if_slept=True))
         self.assertNotIn('reinitialize', [e[0] for e in events])
         self.assertFalse(manager.ready)
 

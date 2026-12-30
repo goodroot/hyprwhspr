@@ -67,13 +67,13 @@ class FasterWhisperSizingTests(unittest.TestCase):
     def test_long_idle_reloads_unless_the_model_is_on_cpu(self):
         # Even with cuda configured: a missing CUDA library falls back to CPU.
         backend = FasterWhisperBackend(_manager({'faster_whisper_device': 'cuda'}))
-        self.assertTrue(backend.reinit_on_idle)  # no model
+        self.assertTrue(backend.reinit_after_sleep)  # no model
         for device, expected in (('cpu', False), ('cuda', True)):
             backend._faster_whisper_model = types.SimpleNamespace(
                 model=types.SimpleNamespace(device=device))
-            self.assertIs(backend.reinit_on_idle, expected)
+            self.assertIs(backend.reinit_after_sleep, expected)
         backend._faster_whisper_model = object()  # device unknown
-        self.assertTrue(backend.reinit_on_idle)
+        self.assertTrue(backend.reinit_after_sleep)
         self.assertTrue(backend.reinit_on_resume)
 
 

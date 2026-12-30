@@ -42,6 +42,11 @@ except ImportError:
     from backends import BACKENDS, PywhispercppBackend
 
 
+def _seconds_slept() -> float:
+    """Time spent suspended since boot. CLOCK_MONOTONIC stops while the machine sleeps."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.clock_gettime(time.CLOCK_MONOTONIC)
+
+
 class WhisperManager:
     """Facade that manages transcription through per-backend classes"""
 
@@ -77,7 +82,8 @@ class WhisperManager:
         # State
         self.ready = False
 
-        # Track last successful transcription time for suspend/resume detection
+        # Last successful load or transcription (0: never); also marks how long
+        # the machine had slept by then, for _slept_since_last_use()
         self._last_use_time = 0.0
 
         # Set when model is deliberately unloaded via unload_model() to free GPU resources
@@ -85,6 +91,20 @@ class WhisperManager:
 
         # Active TranscriptionBackend instance, created by initialize()
         self._backend = None
+
+    @property
+    def _last_use_time(self) -> float:
+        return self._last_use
+
+    @_last_use_time.setter
+    def _last_use_time(self, value: float) -> None:
+        self._last_use = value
+        self._slept_at_last_use = _seconds_slept()
+
+    def _slept_since_last_use(self) -> bool:
+        """Whether a suspend may have invalidated the loaded model's GPU context."""
+        # A second of slack: the two clocks are not read at the same instant.
+        return self._last_use > 0 and _seconds_slept() - self._slept_at_last_use > 1
 
     @property
     def model_load_error(self):
@@ -247,12 +267,12 @@ class WhisperManager:
             log(f'[CLEANUP] Closing realtime WebSocket{note}')
             backend.close()
 
-    def reinitialize_after_resume(self, only_if_idle: bool = False) -> bool:
+    def reinitialize_after_resume(self, only_if_slept: bool = False) -> bool:
         """Recover backend state after suspend/resume or audio recovery.
 
-        With only_if_idle, reinitialize only when a loaded local model has been
-        unused long enough (>30 min) that a suspend likely invalidated its
-        CUDA/GPU context; otherwise reinitialize unconditionally per backend.
+        With only_if_slept, reinitialize only when the machine has suspended
+        since a loaded local model was last used; otherwise reinitialize
+        unconditionally per backend.
 
         Returns:
             True if the backend is healthy (or needed no action), False otherwise
@@ -275,11 +295,8 @@ class WhisperManager:
             backend = self._backend
             if backend is None or not backend.reinit_on_resume:
                 return None
-            if only_if_idle:
-                if not (backend.is_local and backend.is_loaded):
-                    return None
-                idle = time.monotonic() - self._last_use_time
-                if not (idle > 1800 and self._last_use_time > 0):
+            if only_if_slept:
+                if not (backend.is_local and backend.is_loaded and self._slept_since_last_use()):
                     return None
             return backend
 
@@ -293,7 +310,7 @@ class WhisperManager:
             backend = needs_reinit()
             if backend is None:
                 return True
-            if only_if_idle:
+            if only_if_slept:
                 log(f"[RECOVERY] Reinitializing {self._current_backend_name()} model after audio recovery (suspend/resume detected)")
             return backend.reinitialize()
 
@@ -412,25 +429,26 @@ class WhisperManager:
             return self._backend.transcribe(audio_data, sample_rate, language_override=language_override)
 
     def _ensure_backend_fresh_locked(self, backend: str) -> bool:
-        """Reinitialize a long-idle local model (call under _model_lock).
+        """Reinitialize a local model the machine slept on (call under _model_lock).
 
-        If the model hasn't been used in 30+ minutes a suspend/resume likely
-        invalidated its GPU context; refresh it before transcribing. Runs
-        inside the lock so concurrent threads can't reinitialize twice.
+        Suspend can invalidate a GPU context; refresh it before transcribing.
+        Time idle but awake costs nothing. A model lost to a failed reload is
+        loaded again here too. Runs inside the lock so concurrent threads
+        can't reinitialize twice.
 
         Returns:
             False if a needed reinitialization failed, True otherwise
         """
-        time_since_last_use = time.monotonic() - self._last_use_time
-        if not (time_since_last_use > 1800 and self._last_use_time > 0):
+        active = self._backend
+        if active is None or not active.reinit_after_sleep:
+            return True
+        slept = self._slept_since_last_use()
+        if not slept and (active.is_loaded or self._last_use_time <= 0):
             return True
 
-        if self._backend is None or not self._backend.reinit_on_idle:
-            return True
-        reinit = self._backend.reinitialize
-
-        log(f"[MODEL] Long idle detected - reinitializing {backend} model (suspend/resume likely)")
-        if not reinit():
+        reason = 'System slept' if slept else 'Model not loaded'
+        log(f"[MODEL] {reason} - reinitializing {backend} model")
+        if not active.reinitialize():
             log("[MODEL] Reinitialization failed, transcription may fail")
             return False
         return True
