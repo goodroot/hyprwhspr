@@ -56,7 +56,7 @@ def _ggml_is_cpu_only() -> bool:
     a second libggml that is never loaded. False when it can't be told.
     """
     try:
-        with open('/proc/self/maps', encoding='utf-8') as maps:
+        with open('/proc/self/maps', encoding='utf-8', errors='surrogateescape') as maps:
             paths = {line.split(None, 5)[5].strip() for line in maps if 'libggml' in line}
         # libggml.so.0 or auditwheel's libggml-860a76b2.so.0, not libggml-cpu.so
         paths = [p for p in paths if re.match(r'libggml(-[0-9a-f]{8})?\.so', os.path.basename(p))]
@@ -71,7 +71,7 @@ def _ggml_is_cpu_only() -> bool:
             if not kinds or any(kind != _GGML_DEVICE_CPU for kind in kinds):
                 return False
         return bool(paths)
-    except (OSError, AttributeError, IndexError):
+    except (OSError, ValueError, AttributeError, IndexError):
         return False
 
 
