@@ -68,6 +68,21 @@ class TextInjectorInjectionTests(unittest.TestCase):
                         self.assertEqual(restore.called, copied)
                         submit.assert_not_called()
 
+    def test_clipboard_settle_delay_default_follows_the_session(self):
+        for sway, hyprland, wl_copy, expected in (
+            (None, True, True, 0.05), (object(), False, True, 0.05),
+            (None, False, True, 0.15),   # GNOME, COSMIC, X11 and the rest
+            (None, True, False, 0.15),   # copied through another tool
+        ):
+            with self.subTest(sway=bool(sway), hyprland=hyprland, wl_copy=wl_copy):
+                injector = self._injector()
+                injector._sway = sway
+                with mock.patch.object(injector, '_is_hyprland_session', return_value=hyprland), \
+                        mock.patch('text_injector.shutil.which', return_value=wl_copy or None):
+                    self.assertEqual(injector._clipboard_settle_delay(), expected)
+                    injector.config_manager = ConfigStub({'clipboard_settle_delay': 0.3})
+                    self.assertEqual(injector._clipboard_settle_delay(), 0.3)
+
     def _injector(self):
         return make_injector()
 

@@ -1400,6 +1400,21 @@ except Exception:
             return 5.0
         return float(delay)
 
+    def _clipboard_settle_delay(self) -> float:
+        """Seconds between the copy and the paste shortcut."""
+        # On Hyprland and Sway, wl-copy returns once the compositor holds the
+        # new clipboard. Elsewhere it may have to borrow keyboard focus for a
+        # moment, and focus has to be back in the app before the shortcut.
+        quick = (self._sway is not None or self._is_hyprland_session()) and shutil.which('wl-copy')
+        default = 0.05 if quick else 0.15
+        delay = self.config_manager.get_setting('clipboard_settle_delay') if self.config_manager else None
+        if delay is None:
+            return default
+        if isinstance(delay, bool) or not isinstance(delay, (int, float)) or not math.isfinite(delay) or delay < 0:
+            log(f"Invalid clipboard_settle_delay {delay!r}; using {default} seconds")
+            return default
+        return delay
+
     def _settle_clipboard(self, saved, text: str) -> None:
         """After a paste, restore, keep or clear the clipboard per `clipboard_behavior`."""
         mode = self._clipboard_mode()
@@ -2164,10 +2179,7 @@ except Exception:
             # Copy text to clipboard
             if not self._copy_text_to_clipboard(text):
                 return False
-            delay = self.config_manager.get_setting('clipboard_settle_delay', 0.15) if self.config_manager else 0.15
-            if isinstance(delay, bool) or not isinstance(delay, (int, float)) or not math.isfinite(delay) or delay < 0:
-                log(f"Invalid clipboard_settle_delay {delay!r}; using 0.15 seconds")
-                delay = 0.15
+            delay = self._clipboard_settle_delay()
             if delay:
                 time.sleep(delay)
 
