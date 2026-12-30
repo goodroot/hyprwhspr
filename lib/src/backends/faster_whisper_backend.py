@@ -34,13 +34,19 @@ class FasterWhisperBackend(TranscriptionBackend):
     name = 'faster-whisper'
     # Not loaded in the background: initialize() edits LD_LIBRARY_PATH and dlopens
     # CUDA libs globally, which is only safe before other threads start.
-    reinit_on_idle = True
     reinit_on_resume = True
 
     def __init__(self, manager):
         super().__init__(manager)
         # faster-whisper model (CTranslate2)
         self._faster_whisper_model = None
+
+    @property
+    def reinit_on_idle(self):
+        # Nothing goes stale on CPU. With no model, a reload is the way back.
+        # The loaded model knows where it landed; the config may only say 'auto'.
+        model = getattr(self._faster_whisper_model, 'model', None)
+        return getattr(model, 'device', None) != 'cpu'
 
     @staticmethod
     def _resolve_compute_type(compute_type, device):

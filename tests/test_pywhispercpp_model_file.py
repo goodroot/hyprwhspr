@@ -52,6 +52,35 @@ class PywhispercppModelFileTests(unittest.TestCase):
         english.write_bytes(b'x')
         self.assertEqual(self._model_arg('base'), str(english))
 
+    def _idle_reload(self, kinds, names=('libggml-base.so.0', 'libggml.so.0', 'libggml-cpu.so.0')):
+        maps = ''.join(f'7f00-7f01 r-xp 00000000 08:01 42    /venv/my libs/{n}\n' for n in names)
+        ggml = mock.Mock()
+        ggml.ggml_backend_dev_count.return_value = len(kinds)
+        ggml.ggml_backend_dev_get.side_effect = lambda i: i
+        ggml.ggml_backend_dev_type.side_effect = lambda i: kinds[i]
+        with mock.patch.object(pywhispercpp_backend, 'open', mock.mock_open(read_data=maps), create=True), \
+                mock.patch.object(pywhispercpp_backend.ctypes, 'CDLL', return_value=ggml) as load:
+            result = self.backend.reinit_on_idle
+        return result, [call.args[0] for call in load.call_args_list]
+
+    def test_long_idle_reloads_unless_ggml_has_only_the_cpu(self):
+        self.backend._pywhisper_model = object()
+        self.assertEqual(self._idle_reload([0]), (False, ['/venv/my libs/libggml.so.0']))
+        # The copy that is loaded, under the name auditwheel gives it
+        self.assertEqual(self._idle_reload([0], ['libggml-base-f1e727d3.so.0', 'libggml-860a76b2.so.0.13.1']),
+                         (False, ['/venv/my libs/libggml-860a76b2.so.0.13.1']))
+        for kinds in ([1, 0], [0, 2], []):  # GPU, integrated GPU, nothing reported
+            with self.subTest(kinds=kinds):
+                self.assertTrue(self._idle_reload(kinds)[0])
+        self.assertTrue(self.backend.reinit_on_resume)
+
+    def test_long_idle_reloads_when_the_device_is_unknown_or_nothing_is_loaded(self):
+        self.assertEqual(self._idle_reload([0]), (True, []))  # no model
+        self.backend._pywhisper_model = object()
+        self.assertEqual(self._idle_reload([0], ['libwhisper.so.1']), (True, []))
+        with mock.patch.object(pywhispercpp_backend, 'open', side_effect=OSError, create=True):
+            self.assertTrue(self.backend.reinit_on_idle)
+
     def test_nix_reports_packaged_cpu_without_probing_host_gpu(self):
         with mock.patch.dict('os.environ', {'HYPRWHSPR_INSTALL_METHOD': 'nix'}), \
                 mock.patch('subprocess.run', side_effect=AssertionError('must not probe host packages')):
