@@ -6,6 +6,7 @@ optional native Silero VAD. The cpu/nvidia/vulkan backend names all
 resolve to this class; the build variant decides the compute device.
 """
 
+import ctypes
 import os
 import re
 import shutil
@@ -45,11 +46,39 @@ except ImportError:
 from .base import TranscriptionBackend
 
 
+_GGML_DEVICE_CPU = 0  # ggml_backend_dev_type; GPUs and accelerators are nonzero
+
+
+def _ggml_is_cpu_only() -> bool:
+    """Whether the loaded whisper.cpp sees no device but the CPU.
+
+    Asks ggml itself: a GPU build can fall back to CPU, and a wheel can carry
+    a second libggml that is never loaded. False when it can't be told.
+    """
+    try:
+        with open('/proc/self/maps', encoding='utf-8') as maps:
+            paths = {line.split(None, 5)[5].strip() for line in maps if 'libggml' in line}
+        # libggml.so.0 or auditwheel's libggml-860a76b2.so.0, not libggml-cpu.so
+        paths = [p for p in paths if re.match(r'libggml(-[0-9a-f]{8})?\.so', os.path.basename(p))]
+        for path in paths:
+            ggml = ctypes.CDLL(path)
+            ggml.ggml_backend_dev_count.restype = ctypes.c_size_t
+            ggml.ggml_backend_dev_get.restype = ctypes.c_void_p
+            ggml.ggml_backend_dev_get.argtypes = [ctypes.c_size_t]
+            ggml.ggml_backend_dev_type.argtypes = [ctypes.c_void_p]
+            kinds = [ggml.ggml_backend_dev_type(ggml.ggml_backend_dev_get(i))
+                     for i in range(ggml.ggml_backend_dev_count())]
+            if not kinds or any(kind != _GGML_DEVICE_CPU for kind in kinds):
+                return False
+        return bool(paths)
+    except (OSError, AttributeError, IndexError):
+        return False
+
+
 class PywhispercppBackend(TranscriptionBackend):
     """whisper.cpp backend; GPU context needs a refresh after long idle/resume."""
 
     name = 'pywhispercpp'
-    reinit_on_idle = True
     reinit_on_resume = True
 
     def __init__(self, manager):
@@ -57,6 +86,11 @@ class PywhispercppBackend(TranscriptionBackend):
         # Backend-specific attributes (pywhispercpp only)
         self._pywhisper_model = None
         self.model_load_error = None
+
+    @property
+    def reinit_on_idle(self):
+        # Nothing goes stale on CPU. With no model, a reload is the way back.
+        return self._pywhisper_model is None or not _ggml_is_cpu_only()
 
     def initialize(self) -> bool:
         """Initialize local pywhispercpp backend"""
