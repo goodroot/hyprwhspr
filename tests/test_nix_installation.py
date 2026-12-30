@@ -218,7 +218,7 @@ class NixIntegrationTests(unittest.TestCase):
             self.assertIsNot(self.waybar.setup_waybar('install'), False)
             module = json.loads((waybar / 'hyprwhspr-module.jsonc').read_text())['custom/hyprwhspr']
             # Absolute: bars started by systemd lack the profile on PATH.
-            self.assertEqual(module['exec'], f"{profile / 'hyprwhspr-tray'} status")
+            self.assertEqual(module['exec'], f"{profile / 'hyprwhspr-tray'} watch")
             self.assertTrue((waybar / 'hyprwhspr-style.css').is_file())
             self.waybar.setup_waybar('remove')
         self.assertFalse((waybar / 'hyprwhspr-style.css').exists())
