@@ -1,4 +1,5 @@
 """pywhispercpp loads the installed model file, never a name it would download."""
+import os
 import sys
 import hashlib
 import tempfile
@@ -80,6 +81,20 @@ class PywhispercppModelFileTests(unittest.TestCase):
         self.assertEqual(self._idle_reload([0], ['libwhisper.so.1']), (True, []))
         with mock.patch.object(pywhispercpp_backend, 'open', side_effect=OSError, create=True):
             self.assertTrue(self.backend.reinit_after_sleep)
+
+    def test_a_mapped_path_that_is_not_utf8_cannot_stop_a_dictation(self):
+        self.backend._pywhisper_model = object()
+        maps = self.models / 'maps'
+        maps.write_bytes(b'7f00-7f01 r-xp 00000000 08:01 42    /home/ren\xe9/libggml.so.0\n')
+        real_open = open
+        ggml = mock.Mock()
+        ggml.ggml_backend_dev_count.return_value = 1
+        ggml.ggml_backend_dev_type.return_value = 0
+        with mock.patch.object(pywhispercpp_backend, 'open', create=True,
+                               side_effect=lambda _path, **kw: real_open(maps, **kw)), \
+                mock.patch.object(pywhispercpp_backend.ctypes, 'CDLL', return_value=ggml) as load:
+            self.assertFalse(self.backend.reinit_after_sleep)
+        self.assertEqual(os.fsencode(load.call_args.args[0]), b'/home/ren\xe9/libggml.so.0')
 
     def test_nix_reports_packaged_cpu_without_probing_host_gpu(self):
         with mock.patch.dict('os.environ', {'HYPRWHSPR_INSTALL_METHOD': 'nix'}), \
