@@ -811,11 +811,10 @@ emit_status() {
 }
 
 # The service's own signals, read without starting a process. While it is
-# stopped there is no PID to watch, so systemctl is asked once a second.
+# stopped there is no PID to watch, so systemctl is asked every other tick.
 read_signals() {
     local f value
-    if [[ -z "$_SVC_PID" || ! -d "/proc/$_SVC_PID" ]] && (( SECONDS != _PID_ASKED )); then
-        _PID_ASKED=$SECONDS
+    if [[ -z "$_SVC_PID" || ! -d "/proc/$_SVC_PID" ]] && (( _TICK % 2 == 0 )); then
         _SVC_PID="$(systemctl --user show hyprwhspr.service -p MainPID --value 2>/dev/null)"
         [[ "$_SVC_PID" == [1-9]* ]] || _SVC_PID=""
     fi
@@ -825,37 +824,50 @@ read_signals() {
         [[ -f "$RUNTIME_DIR/$f" ]] && read -r value 2>/dev/null < "$RUNTIME_DIR/$f"
         _SIGNALS+="|$value"
     done
-    for f in model_failed model_unloaded .mic_zero_volume; do
+    for f in model_failed model_unloaded .mic_zero_volume audio_level; do
         [[ -e "$RUNTIME_DIR/$f" ]] && _SIGNALS+="|$f"
     done
+}
+
+# The managed installation now in use; empty for other installs
+read_generation() {
+    _GENERATION=""
+    read -rd '' _GENERATION 2>/dev/null < "${XDG_DATA_HOME:-$HOME/.local/share}/hyprwhspr/current.json"
 }
 
 # Print a line when the status changes, for bars that keep one process open.
 # A signal triggers a full reading at once and another a second later, when
 # files and systemd have settled. Otherwise one every 5 s catches the rest:
-# microphone, PipeWire, model file.
+# microphone, PipeWire, model file. Time is counted in half-second ticks, as
+# bash's SECONDS follows the wall clock and would stall when that is set back.
 watch_status() {
-    local idle signals="" key="" last="" due=0 printed=0
-    _SVC_PID="" _PID_ASKED=-1
+    local idle signals="" key="" last="" due=0 printed=0 generation
+    _SVC_PID="" _TICK=0
+    read_generation
+    generation="$_GENERATION"
     exec {idle}<> <(:)  # never has input: a read with a timeout sleeps without a fork
     # An update can remove this release; exit so the bar starts the new one.
     while [[ -f "${BASH_SOURCE[0]}" ]]; do
         read_signals
-        if [[ "$_SIGNALS" != "$signals" ]] || (( SECONDS >= due )); then
+        if [[ "$_SIGNALS" != "$signals" ]] || (( _TICK >= due )); then
+            # An update or a new backend: this process still has the old paths.
+            read_generation
+            [[ "$_GENERATION" == "$generation" ]] || exit 0
             read_status
-            due=$((SECONDS + 5))
-            [[ "$_SIGNALS" == "$signals" && "$_CAND" == "$_SHOWN" ]] || due=$((SECONDS + 1))
+            due=$((_TICK + 10))
+            [[ "$_SIGNALS" == "$signals" && "$_CAND" == "$_SHOWN" ]] || due=$((_TICK + 2))
             signals="$_SIGNALS"
             key="$_SHOWN $_MIC"
             # Repeat an unchanged line each minute: a failed write is how a
             # leftover watcher learns that its bar is gone.
-            if [[ "$key" != "$last" ]] || (( SECONDS - printed >= 60 )); then
+            if [[ "$key" != "$last" ]] || (( _TICK - printed >= 120 )); then
                 emit_status 2>/dev/null || exit 0
-                last="$key" printed=$SECONDS
+                last="$key" printed=$_TICK
             fi
         fi
         read -rt 0.5 -u "$idle"
         (( $? > 128 )) || sleep 0.5  # not a timeout: never spin
+        _TICK=$((_TICK + 1))
     done
 }
 

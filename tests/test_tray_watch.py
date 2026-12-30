@@ -38,6 +38,9 @@ class TrayWatchTests(unittest.TestCase):
             stub.chmod(0o755)
         self.runtime = self.root / 'run/hyprwhspr'
         self.runtime.mkdir(parents=True)
+        self.data = self.root / '.local/share/hyprwhspr'
+        self.data.mkdir(parents=True)
+        (self.data / 'current.json').write_text('{"backend": "old"}')
         self.calls = self.root / 'calls'
         self.calls.touch()
         self.service = subprocess.Popen(['sleep', '60'])
@@ -106,6 +109,22 @@ class TrayWatchTests(unittest.TestCase):
         (self.root / 'service.pid').write_text(str(self.service.pid))
         self.assertEqual(self.line(process, timeout=4)['class'], 'ready')
 
+    def test_a_recording_with_a_slow_microphone_shows_once_it_starts(self):
+        status = self.runtime / 'recording_status'
+        status.write_text('true')
+        old = time.time() - 5
+        os.utime(status, (old, old))  # begun a while ago, no level from the mic yet
+        process = self.watch()
+        self.assertEqual(self.line(process)['class'], 'ready')
+        time.sleep(1.5)  # past the settling read
+        (self.runtime / 'audio_level').write_text('0.2')
+        self.assertEqual(self.line(process, timeout=2)['class'], 'recording')
+
+    def test_never_schedules_by_the_wall_clock(self):
+        watch = TRAY.read_text(encoding='utf-8').split('read_signals() {')[1].split('# Main menu')[0]
+        code = '\n'.join(line for line in watch.splitlines() if not line.lstrip().startswith('#'))
+        self.assertNotIn('SECONDS', code)
+
     def test_an_error_is_still_debounced(self):
         process = self.watch()
         self.assertEqual(self.line(process)['class'], 'ready')
@@ -120,6 +139,11 @@ class TrayWatchTests(unittest.TestCase):
         process.stdout.close()  # the bar is gone: the next line has no reader
         (self.runtime / 'model_unloaded').touch()
         self.assertEqual(process.wait(timeout=5), 0)
+
+        process = self.watch()
+        self.assertIsNotNone(self.line(process))
+        (self.data / 'current.json').write_text('{"backend": "new"}')  # setup chose another backend
+        self.assertEqual(process.wait(timeout=8), 0)
 
         process = self.watch()
         self.assertIsNotNone(self.line(process))
