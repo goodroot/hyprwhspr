@@ -345,13 +345,13 @@ class CohereReinitializeTests(unittest.TestCase):
             with mock.patch.object(Path, "read_text", side_effect=FileNotFoundError):
                 self.assertEqual(_cpu_threads(8), 8)
 
-    def test_long_idle_reloads_unless_the_model_is_on_cpu(self):
+    def test_sleep_reloads_unless_the_model_is_on_cpu(self):
         backend = self._backend()
         for kind, expected in (("cpu", False), ("cuda", True)):
             backend._cohere_model = mock.Mock(device=mock.Mock(type=kind))
-            self.assertIs(backend.reinit_on_idle, expected)
+            self.assertIs(backend.reinit_after_sleep, expected)
         backend._cohere_model = None
-        self.assertTrue(backend.reinit_on_idle)
+        self.assertTrue(backend.reinit_after_sleep)
 
     def test_failed_reload_leaves_old_model_released_and_returns_false(self):
         backend = self._backend()

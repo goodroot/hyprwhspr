@@ -103,7 +103,7 @@ def _quiet_loader_output():
 
 
 class CohereBackend(TranscriptionBackend):
-    """Transformers backend; a CUDA context needs a refresh after long idle."""
+    """Transformers backend; a CUDA context needs a refresh after suspend."""
 
     name = 'cohere-transcribe'
     loads_in_background = True
@@ -116,7 +116,7 @@ class CohereBackend(TranscriptionBackend):
         self.model_load_error = None            # the fix, shown in the alert and the bar
 
     @property
-    def reinit_on_idle(self):
+    def reinit_after_sleep(self):
         # Nothing goes stale on CPU. With no model, a reload is the way back.
         return self._cohere_model is None or self._cohere_model.device.type != 'cpu'
 
@@ -280,7 +280,7 @@ class CohereBackend(TranscriptionBackend):
             return ''
 
     def reinitialize(self) -> bool:
-        """Reload the model after suspend/resume or long idle."""
+        """Reload the model after suspend/resume."""
         try:
             # Drop the old copy first: holding both briefly doubles VRAM (OOM on 8 GB).
             self.unload()

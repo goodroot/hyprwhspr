@@ -121,10 +121,10 @@ class ParakeetCppBackend(TranscriptionBackend):
     def cleanup(self):
         self.unload()
 
-    # Only a GPU context can go stale across suspend or a long idle; reloading
+    # Only a GPU context can go stale across suspend; reloading
     # the CPU model would just add seconds to the next dictation.
     @property
-    def reinit_on_idle(self):
+    def reinit_after_sleep(self):
         return self.device == 'vulkan'
 
     @property

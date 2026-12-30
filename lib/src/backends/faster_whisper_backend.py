@@ -29,7 +29,7 @@ from .base import TranscriptionBackend
 
 
 class FasterWhisperBackend(TranscriptionBackend):
-    """CTranslate2 backend; GPU context needs a refresh after long idle/resume."""
+    """CTranslate2 backend; GPU context needs a refresh after suspend/resume."""
 
     name = 'faster-whisper'
     # Not loaded in the background: initialize() edits LD_LIBRARY_PATH and dlopens
@@ -42,7 +42,7 @@ class FasterWhisperBackend(TranscriptionBackend):
         self._faster_whisper_model = None
 
     @property
-    def reinit_on_idle(self):
+    def reinit_after_sleep(self):
         # Nothing goes stale on CPU. With no model, a reload is the way back.
         # The loaded model knows where it landed; the config may only say 'auto'.
         model = getattr(self._faster_whisper_model, 'model', None)

@@ -76,7 +76,7 @@ def _ggml_is_cpu_only() -> bool:
 
 
 class PywhispercppBackend(TranscriptionBackend):
-    """whisper.cpp backend; GPU context needs a refresh after long idle/resume."""
+    """whisper.cpp backend; GPU context needs a refresh after suspend/resume."""
 
     name = 'pywhispercpp'
     reinit_on_resume = True
@@ -88,7 +88,7 @@ class PywhispercppBackend(TranscriptionBackend):
         self.model_load_error = None
 
     @property
-    def reinit_on_idle(self):
+    def reinit_after_sleep(self):
         # Nothing goes stale on CPU. With no model, a reload is the way back.
         return self._pywhisper_model is None or not _ggml_is_cpu_only()
 
