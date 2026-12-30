@@ -128,8 +128,9 @@ Automatically press Enter after pasting — aka Dictation YOLO. Handy for chat b
 ## Clipboard behavior
 
 `clipboard_settle_delay` controls the wait between a successful clipboard copy and
-the paste shortcut (default `0.15` seconds). It accepts finite nonnegative numbers;
-`0` skips the wait. Lower values are an advanced compatibility tradeoff: some
+the paste shortcut. By default it is `0.05` seconds on Hyprland and Sway, `0.15`
+elsewhere. It accepts finite nonnegative numbers; `0` skips the wait. If an app pastes
+what you had copied before, set `0.15`. Lower values are an advanced compatibility tradeoff: some
 applications may paste stale clipboard contents. Direct typing is unaffected.
 
 By default, hyprwhspr saves your clipboard before a paste and puts it back after.

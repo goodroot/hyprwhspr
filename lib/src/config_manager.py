@@ -146,7 +146,9 @@ def build_default_config():
         'post_transcription_hook_timeout': 5.0,  # Positive timeout in seconds
         'clipboard_behavior': 'restore',  # After a paste: "restore" | "keep" | "clear"
         'clipboard_clear_delay': 5.0,  # Seconds after a paste before restoring or clearing the clipboard
-        'clipboard_settle_delay': 0.15,  # Seconds between clipboard copy and paste shortcut
+        # Seconds between clipboard copy and paste shortcut
+        # null = auto: 0.05 on Hyprland and Sway, 0.15 elsewhere
+        'clipboard_settle_delay': None,
         # Values: "super" | "ctrl_shift" | "ctrl" | null (auto-detect)
         # null = auto-detect: terminals get Ctrl+Shift+V, other apps get Ctrl+V
         'paste_mode': None,
